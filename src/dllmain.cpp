@@ -57,9 +57,9 @@ static i32 initPaths(
     MAX_PATH);
 
   // Create mod data folders.
-  if (!HTiFolderExists(gPathDataWide))
+  if (!HTiFsUtils::FolderExists(gPathDataWide))
     CreateDirectoryW(gPathDataWide, nullptr);
-  if (!HTiFolderExists(gPathModsWide))
+  if (!HTiFsUtils::FolderExists(gPathModsWide))
     CreateDirectoryW(gPathModsWide, nullptr);
 
   // ImGui uses UTF-8 codepage in paths, so we need the conversion below.
@@ -98,6 +98,8 @@ BOOL APIENTRY DllMain(
 
     // Build proxy dispatch table.
     hWinHttp = LoadLibraryA("C:\\Windows\\System32\\winhttp.dll");
+    // Trigger a crash when failed to load original winhttp.
+    if (!hWinHttp) __debugbreak();
     proxy_importFunctions(hWinHttp);
 
     if (!HTiBackendExpectProcess())

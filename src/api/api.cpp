@@ -3,6 +3,7 @@
 // ----------------------------------------------------------------------------
 #include "imgui.h"
 #include "htmodloader/htmodloader.h"
+#include "utils/pathutils.hpp"
 #include "htinternal.hpp"
 
 static thread_local HTError gLastError = HTError_Success;
@@ -312,7 +313,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathNormalize(
   if (!path)
     return 0;
 
-  std::wstring normalized = HTiPathNormalize(path);
+  std::wstring normalized = HTiPathUtils::Normalize(path);
 
   return copyOrReturn(
     result,
@@ -332,7 +333,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathJoin(
   for (int i = 0; paths[i]; i++)
     arrayPaths.push_back(paths[i]);
 
-  std::wstring joined = HTiPathJoin(arrayPaths);
+  std::wstring joined = HTiPathUtils::Join(arrayPaths);
 
   return copyOrReturn(
     result,
@@ -352,7 +353,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathResolve(
   for (int i = 0; paths[i]; i++)
     arrayPaths.push_back(paths[i]);
 
-  std::wstring resolved = HTiPathResolve(arrayPaths);
+  std::wstring resolved = HTiPathUtils::Resolve(arrayPaths);
 
   return copyOrReturn(
     result,
@@ -369,7 +370,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathRelative(
   if (!src || !dest)
     return 0;
 
-  std::wstring relative = HTiPathRelative(src, dest);
+  std::wstring relative = HTiPathUtils::Relative(src, dest);
 
   return copyOrReturn(
     result,
@@ -380,5 +381,5 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathRelative(
 HTMLAPIATTR UINT32 HTMLAPI HTPathIsAbsolute(
   LPCWSTR path
 ) {
-  return HTiPathIsAbsolute(path);
+  return HTiPathUtils::IsAbsolute(path);
 }

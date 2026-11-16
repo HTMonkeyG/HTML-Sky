@@ -1073,7 +1073,7 @@ int HTi_ImplVkLayer_Init() {
   strcat(gPathLayerConfig, "\\html-config.json");
 
   std::wstring path = HTiUtf8ToWstring(gPathLayerConfig);
-  if (!HTiFileExists(path.c_str())) {
+  if (!HTiFsUtils::FileExists(path.c_str())) {
     // Try to create html-config.json
     FILE *fd = _wfopen(path.c_str(), L"w+");
     if (fd) {

@@ -127,7 +127,7 @@ static void deserializeAllMods(
 HTStatus HTiOptionsLoadFromFile(
   const wchar_t *path
 ) {
-  std::string content = HTiReadFileAsUtf8(path);
+  std::string content = HTiFsUtils::ReadFileAsUtf8(path);
   if (content.empty())
     return HT_FAIL;
 

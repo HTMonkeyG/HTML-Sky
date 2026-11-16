@@ -33,13 +33,13 @@ static inline bool validatePackageName(
 static inline bool validateDllPath(
   const std::wstring &path
 ) {
-  std::wstring rel = HTiPathRelative(
+  std::wstring rel = HTiPathUtils::Relative(
     gPathModsWide,
     path);
 
   if (rel.empty())
     return false;
-  if (HTiPathIsAbsolute(rel))
+  if (HTiPathUtils::IsAbsolute(rel))
     return false;
   if (rel.size() > 2 && rel[0] == L'.' && rel[1] == L'.')
     return false;
@@ -62,11 +62,11 @@ bool ModManifest::readFromFile(
   std::wstring folder(gPathModsWide);
 
   // Get the mod folder.
-  folder = HTiPathJoin({folder, modFolderName});
+  folder = HTiPathUtils::Join({folder, modFolderName});
 
   // Check the manifest.json.
-  std::wstring jsonPath = HTiPathJoin({folder, L"\\manifest.json"});
-  if (!HTiFileExists(jsonPath.data()))
+  std::wstring jsonPath = HTiPathUtils::Join({folder, L"\\manifest.json"});
+  if (!HTiFsUtils::FileExists(jsonPath.data()))
     return false;
 
   // Save paths.
@@ -74,7 +74,7 @@ bool ModManifest::readFromFile(
   paths.json = jsonPath;
 
   // Open manifest.json.
-  std::string content = HTiReadFileAsUtf8(jsonPath);
+  std::string content = HTiFsUtils::ReadFileAsUtf8(jsonPath);
 
   // Parse and deserialize the file.
   cJSON *json = cJSON_Parse(content.c_str());
@@ -113,11 +113,11 @@ bool ModManifest::read(
 
   // Dll path must not be an absolute path.
   std::wstring dllPathOrigin = HTiUtf8ToWstring(parsedStr);
-  if (HTiPathIsAbsolute(dllPathOrigin))
+  if (HTiPathUtils::IsAbsolute(dllPathOrigin))
     goto InvalidDllPath;
 
   // Dll must be located in `mods/` folder.
-  paths.dll = HTiPathJoin({paths.folder, dllPathOrigin});
+  paths.dll = HTiPathUtils::Join({paths.folder, dllPathOrigin});
   if (!validateDllPath(paths.dll)) {
 InvalidDllPath:
     LOGW("Invalid dll path of: %ls\n", manifestPath);
@@ -195,7 +195,7 @@ static void scanMods() {
     ModManifest manifest;
     if (!manifest.readFromFile(findData.cFileName))
       continue;
-    if (!HTiFileExists(manifest.paths.dll.data()))
+    if (!HTiFsUtils::FileExists(manifest.paths.dll.data()))
       continue;
 
     if (!HTiBackendCheckEdition(manifest.gameEditionFlags))

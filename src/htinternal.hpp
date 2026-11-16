@@ -137,73 +137,8 @@ static inline std::string HTiWstringToUtf8(
   return result;
 }
 
-// Read file as UTF-8 encoding with _wfopen.
-static inline std::string HTiReadFileAsUtf8(
-  const std::wstring &path
-) {
-  std::string buffer;
-  FILE *fd = _wfopen(path.c_str(), L"rb");
-  u64 size;
-
-  if (!fd)
-    return std::string();
-
-  fseek(fd, 0, SEEK_END);
-  size = ftell(fd);
-  rewind(fd);
-  buffer.resize(size + 1);
-  fread(buffer.data(), sizeof(char), size, fd);
-  buffer[size] = 0;
-  fclose(fd);
-
-  return buffer;
-}
-
-// Check if the given file exists.
-static inline i32 HTiFileExists(
-  const wchar_t *path
-) {
-  DWORD attr = GetFileAttributesW(path);
-  if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY))
-    return 0;
-  return 1;
-}
-
-// Check if the given folder exists.
-static inline i32 HTiFolderExists(
-  const wchar_t *path
-) {
-  DWORD attr = GetFileAttributesW(path);
-  if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY))
-    return 0;
-  return 1;
-}
-
-// Normalizes the given path, resolving '..' and '.' segments.
-std::wstring HTiPathNormalize(
-  const std::wstring &);
-
-// Joins all given path segments together using the platform-specific separator
-// as a delimiter, then normalizes the resulting path.
-std::wstring HTiPathJoin(
-  const std::vector<std::wstring> &);
-
-// Resolves a sequence of paths or path segments into an absolute path.
-std::wstring HTiPathResolve(
-  const std::vector<std::wstring> &);
-
-// Returns the relative path from `from` to `to` based on the current working
-// directory. If from and to each resolve to the same path (after calling
-// `HTiPathResolve()` on each), a zero-length string is returned.
-// If a zero-length string is passed as from or to, the current working directory
-// will be used instead of the zero-length strings.
-std::wstring HTiPathRelative(
-  const std::wstring &from,
-  const std::wstring &to);
-
-// Determines if the literal path is absolute.
-bool HTiPathIsAbsolute(
-  const std::wstring &);
+#include "utils/fsutils.hpp"
+#include "utils/pathutils.hpp"
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod loader functions.
