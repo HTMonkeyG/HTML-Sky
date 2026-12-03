@@ -8,6 +8,13 @@ This file contains the changelog of HTModLoader.
 Changes:
 - Refactored global status and backends with C++ OOP.
 
+-------------------------------------------------------------------------------
+ Version 1.11.1 (2026.11.11)
+-------------------------------------------------------------------------------
+
+Changes:
+- Make the mcbe backend support more process names.
+
 
 -------------------------------------------------------------------------------
  Version 1.11.0 (2026.11.11)

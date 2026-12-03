@@ -194,7 +194,7 @@ file(GLOB_RECURSE HTMODLOADER_SOURCES CONFIGURE_DEPENDS
 )
 
 # The MinGW optimizer falsely reports this warning, so it is simply disabled.
-add_compile_options(-Wno-stringop-overread)
+add_link_options(-Wno-stringop-overread)
 
 add_library(winhttp SHARED ${HTMODLOADER_SOURCES})
 
