@@ -4,12 +4,11 @@
 // ----------------------------------------------------------------------------
 
 #include <windows.h>
-#include <unordered_map>
-#include <mutex>
-#include <atomic>
-#include "MinHook.h"
+#include <MinHook.h>
 
 #include "htinternal.hpp"
+#include "backend.hpp"
+#include "utils/hookUtils.hpp"
 #include "htmodloader/backends/html_impl_sky.h"
 #include "htmodloader/htconfig.h"
 
@@ -165,53 +164,63 @@ static HWND WINAPI hook_CreateWindowExW(
   return result;
 }
 
-int HTi_ImplSky_ExpectProcess() {
-  return !!GetModuleHandleA(HT_ImplSky_ExecutableName);
-}
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
 
-/**
- * Install hooks on WinAPI functions that we need. Setup procedure is in the
- * detour functions on CreateWindowEx().
- */
-int HTi_ImplSky_Init() {
-  MH_STATUS s;
-  void *function;
+class HTiSkyGameBackend: public HTiGameBackend {
+public:
+  // Install hooks on WinAPI functions that we need. Setup procedure is in the
+  // detour functions on CreateWindowEx().
+  bool Initialize() override {
+    MH_STATUS s;
+    void *function;
 
-  if (!HTi_ImplSky_ExpectProcess())
-    return 0;
+    if (!ExpectProcess())
+      return false;
 
-  LOG("[ImplSky][INFO] HTi_ImplSky_Init() called.\n");
+    LOG("[ImplSky][INFO] HTi_ImplSky_Init() called.\n");
 
-  HTiSetGameBackendName(HT_ImplSky_Name);
-  HTiSetGameProcessName(HT_ImplSky_ExecutableName);
+    HTiSetGameBackendName(HT_ImplSky_Name);
+    HTiSetGameProcessName(HT_ImplSky_ExecutableName);
 
-  s = MH_CreateHookApiEx(
-    L"user32.dll",
-    "CreateWindowExA",
-    (void *)hook_CreateWindowExA,
-    (void **)&fn_CreateWindowExA,
-    &function
-  );
-  if (s != MH_OK) return 0;
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
+    s = HTiHookUtils::CreateAndEnable(
+      L"user32.dll",
+      "CreateWindowExA",
+      (void *)hook_CreateWindowExA,
+      (void **)&fn_CreateWindowExA,
+      &function
+    );
+    if (s != MH_OK) return false;
 
-  LOG("[ImplSky][INFO] Hooked CreateWindowExA(): 0x%p.\n", function);
+    LOG("[ImplSky][INFO] Hooked CreateWindowExA(): 0x%p.\n", function);
 
-  s = MH_CreateHookApiEx(
-    L"user32.dll",
-    "CreateWindowExW",
-    (void *)hook_CreateWindowExW,
-    (void **)&fn_CreateWindowExW,
-    &function
-  );
-  if (s != MH_OK) return 0;
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
+    s = HTiHookUtils::CreateAndEnable(
+      L"user32.dll",
+      "CreateWindowExA",
+      (void *)hook_CreateWindowExA,
+      (void **)&fn_CreateWindowExA,
+      &function
+    );
+    if (s != MH_OK) return false;
 
-  LOG("[ImplSky][INFO] Hooked CreateWindowExW(): 0x%p.\n", function);
+    LOG("[ImplSky][INFO] Hooked CreateWindowExW(): 0x%p.\n", function);
 
-  return 1;
-}
+    return true;
+  }
+
+  LPCSTR GetTag() const override { return HT_ImplSky_Name; }
+
+  bool ExpectProcess() const override {
+    return GetModuleHandleA(HT_ImplSky_ExecutableName);
+  }
+
+  bool CheckEdition(HTGameEdition edition) const override {
+    return HTi_ImplSky_CheckEdition(edition) != 0;
+  }
+};
+
+// Self-registers into the static backend list when constructed.
+static HTiSkyGameBackend s_skyGameBackend;
 
 #endif

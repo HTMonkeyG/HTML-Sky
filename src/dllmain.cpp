@@ -9,6 +9,7 @@
 #include "proxy/winhttp-proxy.h"
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "backend.hpp"
 #include "loaderbase.hpp"
 
 static HMODULE hWinHttp;

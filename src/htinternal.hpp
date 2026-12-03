@@ -78,17 +78,12 @@ static inline HTGameStatus &HTiGetGameStatus() {
   return HTiGetLoaderBase()->GameStatus();
 }
 
-static inline const std::string &HTiGetGLBackendName() {
-  return HTiGetLoaderBase()->GetBackendBarn()->GetGLBackendName();
-}
-
-static inline const std::string &HTiGetGameBackendName() {
-  return HTiGetLoaderBase()->GetBackendBarn()->GetGameBackendName();
-}
-
-static inline const std::wstring &HTiGetGameProcessName() {
-  return HTiGetLoaderBase()->GetBackendBarn()->GetGameProcessName();
-}
+// Backend state accessors. These are defined in backend.cpp because they need
+// the complete HTiBackendBarn type, which would otherwise create an include
+// cycle between backend.hpp and loaderbase.hpp.
+const std::string &HTiGetGLBackendName();
+const std::string &HTiGetGameBackendName();
+const std::wstring &HTiGetGameProcessName();
 
 // ----------------------------------------------------------------------------
 // [SECTION] Codepage, file and path.
@@ -144,6 +139,7 @@ static inline std::string HTiWstringToUtf8(
   return result;
 }
 
+#include "utils/stringutils.hpp"
 #include "utils/fsutils.hpp"
 #include "utils/pathutils.hpp"
 
@@ -173,83 +169,7 @@ HTStatus HTiRejectDll();
 // [SECTION] Semantic version parser and comparator.
 // ----------------------------------------------------------------------------
 
-class HTiSemVer {
-public:
-    // Check if a string is a valid SemVer.
-  static bool valid(
-    const std::string &v,
-    bool loose = false);
-
-  // Clean a string, extracting a valid SemVer if possible.
-  static std::string clean(
-    const std::string &v,
-    bool loose = false);
-
-  // Coerce a string into a SemVer if possible.
-  static HTiSemVer coerce(
-    const std::string &v,
-    bool includePrerelease = false,
-    bool rtl = false);
-
-  // Test if a version satisfies a range expression.
-  static bool satisfies(
-    const std::string &version,
-    const std::string &range,
-    bool loose = false,
-    bool includePrerelease = false);
-
-  static bool satisfies(
-    const HTiSemVer &ver,
-    const std::string &range,
-    bool loose = false,
-    bool includePrerelease = false);
-
-  // Constructor.
-  HTiSemVer();
-  HTiSemVer(
-    int major,
-    int minor,
-    int patch,
-    const std::vector<std::string> &prerelease = {},
-    const std::vector<std::string> &build = {});
-
-  // Parse a version string. Returns true on success.
-  bool read(const std::string &version);
-
-  // Format the version as a standard SemVer string.
-  std::string write() const;
-
-  // Comparison operators
-  bool operator==(const HTiSemVer &other) const;
-  bool operator!=(const HTiSemVer &other) const;
-  bool operator<=(const HTiSemVer &other) const;
-  bool operator>=(const HTiSemVer &other) const;
-  bool operator<(const HTiSemVer &other) const;
-  bool operator>(const HTiSemVer &other) const;
-
-  // Accessors.
-  int getMajor() const { return major; }
-  int getMinor() const { return minor; }
-  int getPatch() const { return patch; }
-  const std::vector<std::string> &getPrerelease() const { return prerelease; }
-  const std::vector<std::string> &getBuild() const { return build; }
-
-  // Forward declaration.
-  friend class SemverCondition;
-
-private:
-  // Core comparison logic.
-  int compare(const HTiSemVer &other) const;
-
-  // Internal parsing.
-  bool parse(const std::string &input, bool loose);
-
-  int major;
-  int minor;
-  int patch;
-  std::vector<std::string> prerelease;
-  std::vector<std::string> build;
-};
+#include <utils/semver.hpp>
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod data and handle declarations.

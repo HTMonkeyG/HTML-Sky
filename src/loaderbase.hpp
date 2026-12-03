@@ -3,8 +3,9 @@
 
 #include <string>
 #include <windows.h>
-#include "backend.hpp"
+#include "htmodloader/htmodloader.h"
 
+class HTiBackendBarn;
 class HTiHandleBarn;
 
 class HTiLoaderBase {

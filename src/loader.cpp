@@ -8,6 +8,7 @@
 #include "htmodloader/htmodloader.h"
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "backend.hpp"
 #include "handlebarn.hpp"
 #include "loaderbase.hpp"
 

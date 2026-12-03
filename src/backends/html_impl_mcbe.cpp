@@ -7,6 +7,7 @@
 #include "MinHook.h"
 
 #include "htinternal.hpp"
+#include "backend.hpp"
 #include "htmodloader/backends/html_impl_mcbe.h"
 #include "htmodloader/htconfig.h"
 
@@ -207,5 +208,27 @@ int HTi_ImplMCBE_Init() {
 
   return 1;
 }
+
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
+
+class HTiMCBEGameBackend: public HTiGameBackend {
+public:
+  bool Initialize() override { return HTi_ImplMCBE_Init() != 0; }
+
+  LPCSTR GetTag() const override { return HT_ImplMCBE_Name; }
+
+  bool ExpectProcess() const override {
+    return HTi_ImplMCBE_ExpectProcess() != 0;
+  }
+
+  bool CheckEdition(HTGameEdition edition) const override {
+    return HTi_ImplMCBE_CheckEdition(edition) != 0;
+  }
+};
+
+// Self-registers into the static backend list when constructed.
+static HTiMCBEGameBackend s_mcbeGameBackend;
 
 #endif

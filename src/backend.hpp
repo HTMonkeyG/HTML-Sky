@@ -6,31 +6,34 @@
 #include <vector>
 #include <windows.h>
 #include "htmodloader/htmodloader.h"
+#include "htinternal.hpp"
+#include "loaderbase.hpp"
+#include "utils/stringutils.hpp"
 
 class HTiGLBackend;
 class HTiGameBackend;
 
 class HTiBackend {
 public:
-  // Every backend is prepended to a static linked list when it is
-  // constructed, so backends register themselves without an explicit
-  // registration call.
-  HTiBackend();
-  virtual ~HTiBackend();
-
-  HTiBackend(const HTiBackend &) = delete;
-  HTiBackend &operator=(const HTiBackend &) = delete;
-
   // Returns the head of the static backend list.
   static HTiBackend *&m_List() {
     static HTiBackend *head = nullptr;
     return head;
   }
 
+  // Every backend is prepended to a static linked list when it is
+  // constructed, so backends register themselves without an explicit
+  // registration call.
+  HTiBackend();
+
+  HTiBackend(const HTiBackend &) = delete;
+  HTiBackend &operator=(const HTiBackend &) = delete;
+
   inline HTiBackend *GetPrev() const { return m_prev; }
 
-  virtual void Initialize() = 0;
-  virtual void Terminate() = 0;
+  virtual ~HTiBackend() = default;
+
+  virtual bool Initialize() = 0;
 
   // Get the type of the backend.
   virtual HTiGLBackend *AsGL() = 0;
@@ -47,8 +50,7 @@ class HTiGLBackend: public HTiBackend {
 public:
   HTiGLBackend() = default;
   virtual ~HTiGLBackend() = default;
-  virtual void Initialize() = 0;
-  virtual void Terminate() = 0;
+  virtual bool Initialize() = 0;
 
   inline virtual HTiGLBackend *AsGL() override { return this; }
   inline virtual HTiGameBackend *AsGame() override { return nullptr; }
@@ -60,8 +62,7 @@ class HTiGameBackend: public HTiBackend {
 public:
   HTiGameBackend() = default;
   virtual ~HTiGameBackend() = default;
-  virtual void Initialize() = 0;
-  virtual void Terminate() = 0;
+  virtual bool Initialize() = 0;
 
   inline virtual HTiGLBackend *AsGL() override { return nullptr; }
   inline virtual HTiGameBackend *AsGame() override { return this; }
@@ -87,10 +88,6 @@ public:
 
   // Register all built-in backends compiled into the loader.
   void Initialize();
-  // Terminate and unregister all backends.
-  void Terminate();
-
-  void Register(HTiBackend *bk);
 
   // Initialize every registered backend. Returns true when at least one
   // backend was initialized successfully.
@@ -126,6 +123,7 @@ public:
 
 private:
   HTiBackend *m_FindBackend(const char *tag) const;
+  void m_Register(HTiBackend *bk);
 
 private:
   std::unordered_map<std::string, HTiBackend *> m_backends = {};
@@ -141,5 +139,93 @@ private:
 
   CRITICAL_SECTION m_graphicInitMutex;
 };
+
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Interface Functions
+// ----------------------------------------------------------------------------
+
+// TODO(HTMonkeyG): These functions are reserved only as a temporary measure
+// during refactoring and must be removed after refactoring.
+
+inline int HTiBackendGLEnterCritical() {
+  return HTiGetLoaderBase()->GetBackendBarn()->GLBackendEnterCritical();
+}
+
+inline int HTiBackendGLLeaveCritical() {
+  HTiGetLoaderBase()->GetBackendBarn()->GLBackendLeaveCritical();
+  return 1;
+}
+
+inline int HTiBackendGLInitComplete() {
+  SetEvent(HTiGetLoaderBase()->GetEventGuiInit());
+  // Enable all mods after the gui begins rendering.
+  HTiEnableMods();
+  return 1;
+}
+
+inline int HTiBackendCheckEdition(
+  HTGameEdition edition
+) {
+  if ((u32)edition == (u32)HT_ImplNull_EditionAll)
+    return 1;
+
+  return HTiGetLoaderBase()->GetBackendBarn()->CheckEdition(edition);
+}
+
+inline int HTiBackendSetEditionCheckFunc(
+  PFN_HTVoidFunction func
+) {
+  HTiGetLoaderBase()->GetBackendBarn()->SetEditionCheckFunc(
+    (HTiBackendBarn::EditionCheckFunc)func);
+  return 1;
+}
+
+inline int HTiSetGLBackendName(
+  LPCSTR gl
+) {
+  HTiGetLoaderBase()->GetBackendBarn()->SetGLBackendName(gl);
+  return 1;
+}
+
+inline int HTiSetGameBackendName(
+  LPCSTR game
+) {
+  HTiGetLoaderBase()->GetBackendBarn()->SetGameBackendName(game);
+  return 1;
+}
+
+inline int HTiSetGameProcessName(
+  LPCSTR name
+) {
+  HTiGetLoaderBase()->GetBackendBarn()->SetGameProcessName(utf8towcs(name));
+  return 1;
+}
+
+inline int HTiSetGameProcessName(
+  LPCWSTR name
+) {
+  HTiGetLoaderBase()->GetBackendBarn()->SetGameProcessName(
+    name ? name : L"");
+  return 1;
+}
+
+inline int HTiBackendExpectProcess() {
+  int success = 0;
+
+  // This function is called before the loader base is created, so it must not
+  // depend on the backend barn. The static backend list is ready after the
+  // static initializers have run.
+  for (HTiBackend *bk = HTiBackend::m_List(); bk; bk = bk->GetPrev()) {
+    HTiGameBackend *game = bk->AsGame();
+    if (game && game->ExpectProcess())
+      success = 1;
+  }
+
+  return success;
+}
+
+inline int HTiBackendSetupAll() {
+  return HTiGetLoaderBase()->GetBackendBarn()->SetupAll() ? 1 : 0;
+}
 
 #endif
