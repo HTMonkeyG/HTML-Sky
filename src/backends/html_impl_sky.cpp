@@ -172,7 +172,7 @@ class HTiSkyGameBackend: public HTiGameBackend {
 public:
   // Install hooks on WinAPI functions that we need. Setup procedure is in the
   // detour functions on CreateWindowEx().
-  bool Initialize() override {
+  virtual bool Initialize() override {
     MH_STATUS s;
     void *function;
 
@@ -209,13 +209,13 @@ public:
     return true;
   }
 
-  LPCSTR GetTag() const override { return HT_ImplSky_Name; }
+  virtual LPCSTR GetTag() const override { return HT_ImplSky_Name; }
 
-  bool ExpectProcess() const override {
+  virtual bool ExpectProcess() const override {
     return GetModuleHandleA(HT_ImplSky_ExecutableName);
   }
 
-  bool CheckEdition(HTGameEdition edition) const override {
+  virtual bool CheckEdition(HTGameEdition edition) const override {
     return HTi_ImplSky_CheckEdition(edition) != 0;
   }
 };

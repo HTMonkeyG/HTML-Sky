@@ -215,15 +215,15 @@ int HTi_ImplMCBE_Init() {
 
 class HTiMCBEGameBackend: public HTiGameBackend {
 public:
-  bool Initialize() override { return HTi_ImplMCBE_Init() != 0; }
+  virtual bool Initialize() override { return HTi_ImplMCBE_Init() != 0; }
 
-  LPCSTR GetTag() const override { return HT_ImplMCBE_Name; }
+  virtual LPCSTR GetTag() const override { return HT_ImplMCBE_Name; }
 
-  bool ExpectProcess() const override {
+  virtual bool ExpectProcess() const override {
     return HTi_ImplMCBE_ExpectProcess() != 0;
   }
 
-  bool CheckEdition(HTGameEdition edition) const override {
+  virtual bool CheckEdition(HTGameEdition edition) const override {
     return HTi_ImplMCBE_CheckEdition(edition) != 0;
   }
 };

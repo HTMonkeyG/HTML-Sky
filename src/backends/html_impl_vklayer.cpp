@@ -1061,19 +1061,15 @@ static LONG WINAPI hook_RegEnumValueA(
   return result;
 }
 
-/**
- * Setup the vulkan layer injection.
- */
-int HTi_ImplVkLayer_Init() {
-
-}
-
 // ----------------------------------------------------------------------------
 // [SECTION] Backend Implementation
 // ----------------------------------------------------------------------------
 
 class HTiVkLayerBackend: public HTiGLBackend {
 public:
+  /**
+   * Setup the vulkan layer injection.
+   */
   virtual bool Initialize() override {
     MH_STATUS s;
     void *function;
@@ -1115,10 +1111,10 @@ public:
     return 1;
   }
 
-  LPCSTR GetTag() const override { return HT_ImplVkLayer_Name; }
+  virtual LPCSTR GetTag() const override { return HT_ImplVkLayer_Name; }
 
   // The Vulkan layer initializes ImGui from its present hook.
-  void TrySetupImGui() override { }
+  virtual void TrySetupImGui() override { }
 };
 
 // Self-registers into the static backend list when constructed.

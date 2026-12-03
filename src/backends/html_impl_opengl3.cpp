@@ -129,7 +129,7 @@ int HTi_ImplOpenGL3_Shutdown() {
 
 class HTiOpenGL3Backend: public HTiGLBackend {
 public:
-  bool Initialize() override {
+  virtual bool Initialize() override {
     MH_STATUS s;
     void *function = nullptr;
 
@@ -183,10 +183,10 @@ public:
     return true;
   }
 
-  LPCSTR GetTag() const override { return HT_ImplOpenGL3_Name; }
+  virtual LPCSTR GetTag() const override { return HT_ImplOpenGL3_Name; }
 
   // The OpenGL3 backend initializes ImGui from its present hook.
-  void TrySetupImGui() override {}
+  virtual void TrySetupImGui() override {}
 };
 
 // Self-registers into the static backend list when constructed.
