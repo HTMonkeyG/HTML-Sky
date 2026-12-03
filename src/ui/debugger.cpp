@@ -4,16 +4,19 @@
 
 #include "htmodloader/htconfig.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
 
 #ifdef HTML_ENABLE_DEBUGGER
 
 // Show active backend and basic information.
 static void renderBackendData() {
-  ImGui::BulletText("GL Backend: %s", gActiveGLBackendName);
-  ImGui::BulletText("Game Backend: %s", gActiveGameBackendName);
-  ImGui::BulletText("Game id: %d", gGameStatus.edition);
-  ImGui::BulletText("HWND: 0x%p", gGameStatus.window);
-  ImGui::BulletText("Executable file: <%ls>.%p", gGameProcessName.c_str(), gGameStatus.baseAddr);
+  HTGameStatus &status = HTiGetGameStatus();
+
+  ImGui::BulletText("GL Backend: %s", HTiGetGLBackendName().c_str());
+  ImGui::BulletText("Game Backend: %s", HTiGetGameBackendName().c_str());
+  ImGui::BulletText("Game id: %d", status.edition);
+  ImGui::BulletText("HWND: 0x%p", status.window);
+  ImGui::BulletText("Executable file: <%ls>.%p", HTiGetGameProcessName().c_str(), status.baseAddr);
 }
 
 // Show scanned mods.
@@ -28,7 +31,8 @@ static void renderMods() {
     "DllErr"
   };
 
-  for (auto &it: gModDataLoader) {
+  HTiHandleBarn::ManifestMap &manifests = HTiGetHandleBarn()->Manifests();
+  for (auto &it: manifests) {
     auto &mod = it.second;
 
     ImGui::Separator();
@@ -53,7 +57,8 @@ static void renderMods() {
 
 // Show all created hooks.
 static void renderHooks() {
-  for (auto &it: gModDataRuntime) {
+  HTiHandleBarn::RuntimeMap &runtimes = HTiGetHandleBarn()->Runtimes();
+  for (auto &it: runtimes) {
     if (!ImGui::TreeNode(
       it.second.manifest->meta.packageName.c_str()
     ))

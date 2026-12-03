@@ -16,6 +16,7 @@
 #include "htmodloader/htmodloader.h"
 #include "htmodloader/htconfig.h"
 #include "htaliases.h"
+#include "loaderbase.hpp"
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod loader logger.
@@ -71,17 +72,18 @@ typedef std::lock_guard<HTMutexShared> HTLockShared;
 
 typedef std::lock_guard<HTMutex> HTLockMutex;
 
-extern HTGameStatus gGameStatus;
-extern char gPathDll[MAX_PATH]
-  , gPathGameExe[MAX_PATH]
-  , gPathData[MAX_PATH]
-  , gPathMods[MAX_PATH]
-  , gPathGuiIni[MAX_PATH];
-extern wchar_t gPathModsWide[MAX_PATH]
-  , gPathDataWide[MAX_PATH];
-extern HANDLE gHeap
-  , gEventGuiInit;
-extern HMODULE gModLoaderHandle;
+// Convenience accessors for the state owned by HTiLoaderBase. The loader base
+// must have been initialized before calling these functions.
+static inline HTGameStatus &HTiGetGameStatus() {
+  return HTiGetLoaderBase()->GameStatus();
+}
+
+// Backend state accessors. These are defined in backend.cpp because they need
+// the complete HTiBackendBarn type, which would otherwise create an include
+// cycle between backend.hpp and loaderbase.hpp.
+const std::string &HTiGetGLBackendName();
+const std::string &HTiGetGameBackendName();
+const std::wstring &HTiGetGameProcessName();
 
 // ----------------------------------------------------------------------------
 // [SECTION] Codepage, file and path.
@@ -137,73 +139,9 @@ static inline std::string HTiWstringToUtf8(
   return result;
 }
 
-// Read file as UTF-8 encoding with _wfopen.
-static inline std::string HTiReadFileAsUtf8(
-  const std::wstring &path
-) {
-  std::string buffer;
-  FILE *fd = _wfopen(path.c_str(), L"rb");
-  u64 size;
-
-  if (!fd)
-    return std::string();
-
-  fseek(fd, 0, SEEK_END);
-  size = ftell(fd);
-  rewind(fd);
-  buffer.resize(size + 1);
-  fread(buffer.data(), sizeof(char), size, fd);
-  buffer[size] = 0;
-  fclose(fd);
-
-  return buffer;
-}
-
-// Check if the given file exists.
-static inline i32 HTiFileExists(
-  const wchar_t *path
-) {
-  DWORD attr = GetFileAttributesW(path);
-  if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY))
-    return 0;
-  return 1;
-}
-
-// Check if the given folder exists.
-static inline i32 HTiFolderExists(
-  const wchar_t *path
-) {
-  DWORD attr = GetFileAttributesW(path);
-  if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY))
-    return 0;
-  return 1;
-}
-
-// Normalizes the given path, resolving '..' and '.' segments.
-std::wstring HTiPathNormalize(
-  const std::wstring &);
-
-// Joins all given path segments together using the platform-specific separator
-// as a delimiter, then normalizes the resulting path.
-std::wstring HTiPathJoin(
-  const std::vector<std::wstring> &);
-
-// Resolves a sequence of paths or path segments into an absolute path.
-std::wstring HTiPathResolve(
-  const std::vector<std::wstring> &);
-
-// Returns the relative path from `from` to `to` based on the current working
-// directory. If from and to each resolve to the same path (after calling
-// `HTiPathResolve()` on each), a zero-length string is returned.
-// If a zero-length string is passed as from or to, the current working directory
-// will be used instead of the zero-length strings.
-std::wstring HTiPathRelative(
-  const std::wstring &from,
-  const std::wstring &to);
-
-// Determines if the literal path is absolute.
-bool HTiPathIsAbsolute(
-  const std::wstring &);
+#include "utils/stringutils.hpp"
+#include "utils/fsutils.hpp"
+#include "utils/pathutils.hpp"
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod loader functions.
@@ -231,83 +169,7 @@ HTStatus HTiRejectDll();
 // [SECTION] Semantic version parser and comparator.
 // ----------------------------------------------------------------------------
 
-class HTiSemVer {
-public:
-    // Check if a string is a valid SemVer.
-  static bool valid(
-    const std::string &v,
-    bool loose = false);
-
-  // Clean a string, extracting a valid SemVer if possible.
-  static std::string clean(
-    const std::string &v,
-    bool loose = false);
-
-  // Coerce a string into a SemVer if possible.
-  static HTiSemVer coerce(
-    const std::string &v,
-    bool includePrerelease = false,
-    bool rtl = false);
-
-  // Test if a version satisfies a range expression.
-  static bool satisfies(
-    const std::string &version,
-    const std::string &range,
-    bool loose = false,
-    bool includePrerelease = false);
-
-  static bool satisfies(
-    const HTiSemVer &ver,
-    const std::string &range,
-    bool loose = false,
-    bool includePrerelease = false);
-
-  // Constructor.
-  HTiSemVer();
-  HTiSemVer(
-    int major,
-    int minor,
-    int patch,
-    const std::vector<std::string> &prerelease = {},
-    const std::vector<std::string> &build = {});
-
-  // Parse a version string. Returns true on success.
-  bool read(const std::string &version);
-
-  // Format the version as a standard SemVer string.
-  std::string write() const;
-
-  // Comparison operators
-  bool operator==(const HTiSemVer &other) const;
-  bool operator!=(const HTiSemVer &other) const;
-  bool operator<=(const HTiSemVer &other) const;
-  bool operator>=(const HTiSemVer &other) const;
-  bool operator<(const HTiSemVer &other) const;
-  bool operator>(const HTiSemVer &other) const;
-
-  // Accessors.
-  int getMajor() const { return major; }
-  int getMinor() const { return minor; }
-  int getPatch() const { return patch; }
-  const std::vector<std::string> &getPrerelease() const { return prerelease; }
-  const std::vector<std::string> &getBuild() const { return build; }
-
-  // Forward declaration.
-  friend class SemverCondition;
-
-private:
-  // Core comparison logic.
-  int compare(const HTiSemVer &other) const;
-
-  // Internal parsing.
-  bool parse(const std::string &input, bool loose);
-
-  int major;
-  int minor;
-  int patch;
-  std::vector<std::string> prerelease;
-  std::vector<std::string> build;
-};
+#include <utils/semver.hpp>
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod data and handle declarations.
@@ -494,49 +356,20 @@ struct ModHook {
   std::string name;
 };
 
-extern std::map<std::string, ModManifest> gModDataLoader;
-extern std::map<HMODULE, ModRuntime> gModDataRuntime;
-extern std::unordered_map<HTHandle, HTHandleType> gHandleTypes;
-// We use a single global lock to protect all of the above structs simply.
-extern std::mutex gModDataLock;
-
-// We assume that the API function has already obtained the mutex when calling
-// the following function.
-static inline ModRuntime *HTiGetModRuntime(
-  HMODULE hModule
-) {
-  auto it = gModDataRuntime.find(hModule);
-  if (it == gModDataRuntime.end())
-    return nullptr;
-  return &it->second;
-}
+// The mod data is owned by HTiHandleBarn. Callers must hold the handle barn's
+// mutex when accessing the containers directly.
+ModRuntime *HTiGetModRuntime(
+  HMODULE hModule);
 
 // Register a handle as given type.
-static inline bool HTiRegisterHandle(
+bool HTiRegisterHandle(
   HTHandle handle,
-  HTHandleType type
-) {
-  if (!handle)
-    return false;
-  auto it = gHandleTypes.find(handle);
-  if (it != gHandleTypes.end())
-    return false;
-  gHandleTypes[handle] = type;
-  return true;
-}
+  HTHandleType type);
 
 // Check if the handle is registered as given type.
-static inline bool HTiCheckHandleType(
+bool HTiCheckHandleType(
   HTHandle handle,
-  HTHandleType type
-) {
-  auto it = gHandleTypes.find(handle);
-  if (it == gHandleTypes.end())
-    return false;
-  if (type == HTHandleType_Invalid)
-    return true;
-  return it->second == type;
-}
+  HTHandleType type);
 
 static inline bool HTiIsExecutableAddr(
   void *address
@@ -565,12 +398,8 @@ std::vector<ModHook *> HTiAsmHookFindFor(
 // [SECTION] Option loader declarations.
 // ----------------------------------------------------------------------------
 
-struct ModLoaderOptions {
-  // Mod options is related with package name.
-  std::map<std::string, ModRuntime> modOptions;
-};
-
-extern ModLoaderOptions gModLoaderOptions;
+// Mod options are stored in HTiHandleBarn::Options(), associated with package
+// name.
 
 // Load options from the specified file.
 HTStatus HTiOptionsLoadFromFile(
@@ -593,44 +422,6 @@ void HTiOptionsWriteToFile(
 
 // Handle of the menu key.
 extern HTHandle hKeyMenuToggle;
-
-// Backend related data.
-extern char gActiveGameBackendName[32];
-extern char gActiveGLBackendName[32];
-extern std::wstring gGameProcessName;
-
-// Backend registerer.
-class HTiBackendRegister {
-  using PFN_BackendXXExpectProcess = int (*)();
-  using PFN_BackendXXInit = int (*)();
-
-public:
-  HTiBackendRegister(
-    const char *name,
-    PFN_BackendXXInit fnInit,
-    PFN_BackendXXExpectProcess fnExpectProcess = nullptr
-  )
-    : name(name)
-    , fnExpectProcess(fnExpectProcess)
-    , fnInit(fnInit)
-  {
-    prev = list();
-    list() = this;
-  }
-
-  HTiBackendRegister(const HTiBackendRegister &) = delete;
-  HTiBackendRegister &operator=(const HTiBackendRegister &) = delete;
-
-  static const HTiBackendRegister *&list() {
-    static const HTiBackendRegister *p = nullptr;
-    return p;
-  }
-
-  const char *name;
-  const HTiBackendRegister *prev;
-  PFN_BackendXXExpectProcess fnExpectProcess;
-  PFN_BackendXXInit fnInit;
-};
 
 // Set the name of currently active backends.
 // Backends should call these functions after it's actived.

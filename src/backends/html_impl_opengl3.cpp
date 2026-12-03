@@ -11,6 +11,7 @@
 #include "htmodloader/backends/html_impl_opengl3.h"
 #include "htmodloader/htconfig.h"
 #include "htinternal.hpp"
+#include "backend.hpp"
 
 #ifdef HTML_USE_IMPL_OPENGL3
 
@@ -28,20 +29,6 @@ static PFN_wglSwapBuffers fn_wglSwapBuffers = nullptr;
 static PFN_wglSwapLayerBuffers fn_wglSwapLayerBuffers = nullptr;
 static bool gInit = false;
 static HMODULE hDllOpengl32 = nullptr;
-
-/*
-static struct {
-
-} gSavedStatus;
-
-static void setupRenderState() {
-
-}
-
-static void restoreRenderState() {
-
-}
-*/
 
 static void doRender(
   HDC hDC
@@ -81,12 +68,12 @@ static void doRender(
 
   ImGui::Render();
 
-  HDC hGameDC = GetDC(gGameStatus.window);
+  HDC hGameDC = GetDC(HTiGetGameStatus().window);
   if (
     hGameDC != hDC
     || (fn_wglGetCurrentDC && fn_wglGetCurrentDC() != hGameDC)
   )
-    return (void)ReleaseDC(gGameStatus.window, hGameDC);;
+    return (void)ReleaseDC(HTiGetGameStatus().window, hGameDC);;
 
   // Since we hooked wglSwapBuffers, the render pass can be considered as ended,
   // so we don't save and restore GL states.
@@ -127,57 +114,7 @@ static WINBOOL WINAPI hook_wglSwapBuffers(
  * Setup the vulkan layer injection.
  */
 int HTi_ImplOpenGL3_Init() {
-  MH_STATUS s;
-  void *function = nullptr;
 
-  // To make the gl3w_stripped happy.
-  (void)GL_VERSION;
-  (void)GL_MAJOR_VERSION;
-  (void)GL_MINOR_VERSION;
-  (void)glGetString;
-
-  LOG("[ImplOpenGL3][INFO] HTi_ImplOpenGL3_Init() called.\n");
-
-  // We don't want to create a new thread and wait, so we load gdi32.dll
-  // directly.
-  // To keep the hook effective, we don't free the dll.
-  hDllOpengl32 = LoadLibraryA("opengl32.dll");
-  if (!hDllOpengl32) {
-    LOG("[ImplOpenGL3][ERR] Failed to load 'opengl32.dll'.\n");
-    return 0;
-  }
-
-  s = MH_CreateHookApiEx(
-    L"opengl32.dll",
-    "wglSwapBuffers",
-    (void *)hook_wglSwapBuffers,
-    (void **)&fn_wglSwapBuffers,
-    &function
-  );
-  if (s != MH_OK)
-    return 0;
-
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
-
-  LOG("[ImplOpenGL3][INFO] Hooked wglSwapBuffers(): 0x%p.\n", function);
-
-  s = MH_CreateHookApiEx(
-    L"opengl32.dll",
-    "wglSwapLayerBuffers",
-    (void *)hook_wglSwapLayerBuffers,
-    (void **)&fn_wglSwapLayerBuffers,
-    &function
-  );
-  if (s != MH_OK)
-    return 0;
-
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
-
-  LOG("[ImplOpenGL3][INFO] Hooked wglSwapLayerBuffers(): 0x%p.\n", function);
-
-  return 1;
 }
 
 int HTi_ImplOpenGL3_Shutdown() {
@@ -186,9 +123,73 @@ int HTi_ImplOpenGL3_Shutdown() {
   return 1;
 }
 
-const HTiBackendRegister g_register_ImplOpenGL3{
-  HT_ImplOpenGL3_Name,
-  HTi_ImplOpenGL3_Init
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
+
+class HTiOpenGL3Backend: public HTiGLBackend {
+public:
+  virtual bool Initialize() override {
+    MH_STATUS s;
+    void *function = nullptr;
+
+    // To make the gl3w_stripped happy.
+    (void)GL_VERSION;
+    (void)GL_MAJOR_VERSION;
+    (void)GL_MINOR_VERSION;
+    (void)glGetString;
+
+    LOG("[ImplOpenGL3][INFO] HTi_ImplOpenGL3_Init() called.\n");
+
+    // We don't want to create a new thread and wait, so we load gdi32.dll
+    // directly.
+    // To keep the hook effective, we don't free the dll.
+    hDllOpengl32 = LoadLibraryA("opengl32.dll");
+    if (!hDllOpengl32) {
+      LOG("[ImplOpenGL3][ERR] Failed to load 'opengl32.dll'.\n");
+      return false;
+    }
+
+    s = MH_CreateHookApiEx(
+      L"opengl32.dll",
+      "wglSwapBuffers",
+      (void *)hook_wglSwapBuffers,
+      (void **)&fn_wglSwapBuffers,
+      &function
+    );
+    if (s != MH_OK)
+      return false;
+
+    if (MH_EnableHook(function) != MH_OK)
+      return false;
+
+    LOG("[ImplOpenGL3][INFO] Hooked wglSwapBuffers(): 0x%p.\n", function);
+
+    s = MH_CreateHookApiEx(
+      L"opengl32.dll",
+      "wglSwapLayerBuffers",
+      (void *)hook_wglSwapLayerBuffers,
+      (void **)&fn_wglSwapLayerBuffers,
+      &function
+    );
+    if (s != MH_OK)
+      return false;
+
+    if (MH_EnableHook(function) != MH_OK)
+      return false;
+
+    LOG("[ImplOpenGL3][INFO] Hooked wglSwapLayerBuffers(): 0x%p.\n", function);
+
+    return true;
+  }
+
+  virtual LPCSTR GetTag() const override { return HT_ImplOpenGL3_Name; }
+
+  // The OpenGL3 backend initializes ImGui from its present hook.
+  virtual void TrySetupImGui() override {}
 };
+
+// Self-registers into the static backend list when constructed.
+static HTiOpenGL3Backend s_openGL3Backend;
 
 #endif

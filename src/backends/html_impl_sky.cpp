@@ -4,12 +4,11 @@
 // ----------------------------------------------------------------------------
 
 #include <windows.h>
-#include <unordered_map>
-#include <mutex>
-#include <atomic>
-#include "MinHook.h"
+#include <MinHook.h>
 
 #include "htinternal.hpp"
+#include "backend.hpp"
+#include "utils/hookUtils.hpp"
 #include "htmodloader/backends/html_impl_sky.h"
 #include "htmodloader/htconfig.h"
 
@@ -27,10 +26,10 @@ typedef HWND (WINAPI *PFN_CreateWindowExW)(
 static PFN_CreateWindowExA fn_CreateWindowExA;
 static PFN_CreateWindowExW fn_CreateWindowExW;
 
-static i32 editionCheck(
+i32 HTi_ImplSky_CheckEdition(
   HTGameEdition edition
 ) {
-  HTGameEdition local = gGameStatus.edition;
+  HTGameEdition local = HTiGetGameStatus().edition;
   if (
     edition == HT_ImplSky_EditionAll
     && (local == HT_ImplSky_EditionChinese || local == HT_ImplSky_EditionInternation)
@@ -50,7 +49,7 @@ static i32 checkWindowAndSetupAW(
   HTGameStatus status;
   HTGameEdition edition = HT_ImplNull_EditionUnknown;
 
-  if (gGameStatus.window)
+  if (HTiGetGameStatus().window)
     return 0;
 
   LOG("[ImplSky][INFO] checkWindowAndSetupAW() called for hWnd: 0x%p.\n", hWnd);
@@ -81,7 +80,7 @@ static i32 checkWindowAndSetupAW(
   LOG("[ImplSky][INFO] Game status set for hWnd: 0x%p.\n", hWnd);
 
   // Set edition check function.
-  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)editionCheck);
+  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)HTi_ImplSky_CheckEdition);
 
   // Load mods.
   HTiSetupAll();
@@ -165,59 +164,63 @@ static HWND WINAPI hook_CreateWindowExW(
   return result;
 }
 
-int HTi_ImplSky_ExpectProcess() {
-  return !!GetModuleHandleA(HT_ImplSky_ExecutableName);
-}
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
 
-/**
- * Install hooks on WinAPI functions that we need. Setup procedure is in the
- * detour functions on CreateWindowEx().
- */
-int HTi_ImplSky_Init() {
-  MH_STATUS s;
-  void *function;
+class HTiSkyGameBackend: public HTiGameBackend {
+public:
+  // Install hooks on WinAPI functions that we need. Setup procedure is in the
+  // detour functions on CreateWindowEx().
+  virtual bool Initialize() override {
+    MH_STATUS s;
+    void *function;
 
-  if (!HTi_ImplSky_ExpectProcess())
-    return 0;
+    if (!ExpectProcess())
+      return false;
 
-  LOG("[ImplSky][INFO] HTi_ImplSky_Init() called.\n");
+    LOG("[ImplSky][INFO] HTi_ImplSky_Init() called.\n");
 
-  HTiSetGameBackendName(HT_ImplSky_Name);
-  HTiSetGameProcessName(HT_ImplSky_ExecutableName);
+    HTiSetGameBackendName(HT_ImplSky_Name);
+    HTiSetGameProcessName(HT_ImplSky_ExecutableName);
 
-  s = MH_CreateHookApiEx(
-    L"user32.dll",
-    "CreateWindowExA",
-    (void *)hook_CreateWindowExA,
-    (void **)&fn_CreateWindowExA,
-    &function
-  );
-  if (s != MH_OK) return 0;
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
+    s = HTiHookUtils::CreateAndEnable(
+      L"user32.dll",
+      "CreateWindowExA",
+      (void *)hook_CreateWindowExA,
+      (void **)&fn_CreateWindowExA,
+      &function
+    );
+    if (s != MH_OK) return false;
 
-  LOG("[ImplSky][INFO] Hooked CreateWindowExA(): 0x%p.\n", function);
+    LOG("[ImplSky][INFO] Hooked CreateWindowExA(): 0x%p.\n", function);
 
-  s = MH_CreateHookApiEx(
-    L"user32.dll",
-    "CreateWindowExW",
-    (void *)hook_CreateWindowExW,
-    (void **)&fn_CreateWindowExW,
-    &function
-  );
-  if (s != MH_OK) return 0;
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
+    s = HTiHookUtils::CreateAndEnable(
+      L"user32.dll",
+      "CreateWindowExA",
+      (void *)hook_CreateWindowExA,
+      (void **)&fn_CreateWindowExA,
+      &function
+    );
+    if (s != MH_OK) return false;
 
-  LOG("[ImplSky][INFO] Hooked CreateWindowExW(): 0x%p.\n", function);
+    LOG("[ImplSky][INFO] Hooked CreateWindowExW(): 0x%p.\n", function);
 
-  return 1;
-}
+    return true;
+  }
 
-const HTiBackendRegister g_register_ImplSky{
-  HT_ImplSky_Name,
-  HTi_ImplSky_Init,
-  HTi_ImplSky_ExpectProcess
+  virtual LPCSTR GetTag() const override { return HT_ImplSky_Name; }
+
+  virtual bool ExpectProcess() const override {
+    return GetModuleHandleA(HT_ImplSky_ExecutableName);
+  }
+
+  virtual bool CheckEdition(HTGameEdition edition) const override {
+    return HTi_ImplSky_CheckEdition(edition) != 0;
+  }
 };
+
+// Self-registers into the static backend list when constructed.
+static HTiSkyGameBackend s_skyGameBackend;
 
 #endif

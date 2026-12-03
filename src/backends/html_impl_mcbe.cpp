@@ -8,6 +8,7 @@
 #include "MinHook.h"
 
 #include "htinternal.hpp"
+#include "backend.hpp"
 #include "htmodloader/backends/html_impl_mcbe.h"
 #include "htmodloader/htconfig.h"
 
@@ -48,10 +49,10 @@ static std::string getProcessNameA() {
   return path.substr(pos + 1);
 }
 
-static i32 editionCheck(
+static i32 HTi_ImplMCBE_CheckEdition(
   HTGameEdition edition
 ) {
-  HTGameEdition local = gGameStatus.edition;
+  HTGameEdition local = HTiGetGameStatus().edition;
   if (
     edition == HT_ImplMCBE_EditionAll
     && (local == HT_ImplMCBE_EditionChinese || local == HT_ImplMCBE_EditionInternation)
@@ -71,7 +72,7 @@ static i32 checkWindowAndSetupAW(
   HTGameStatus status;
   HTGameEdition edition = HT_ImplNull_EditionUnknown;
 
-  if (gGameStatus.window)
+  if (HTiGetGameStatus().window)
     return 0;
 
   LOG("[ImplMCBE][INFO] checkWindowAndSetupAW() called for hWnd: 0x%p.\n", hWnd);
@@ -100,7 +101,7 @@ static i32 checkWindowAndSetupAW(
   LOG("[ImplMCBE][INFO] Game status set for hWnd: 0x%p.\n", hWnd);
 
   // Set edition check function.
-  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)editionCheck);
+  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)HTi_ImplMCBE_CheckEdition);
 
   // Load mods.
   HTiSetupAll();
@@ -242,10 +243,26 @@ int HTi_ImplMCBE_Init() {
   return 1;
 }
 
-const HTiBackendRegister g_register_ImplMCBE{
-  HT_ImplMCBE_Name,
-  HTi_ImplMCBE_Init,
-  HTi_ImplMCBE_ExpectProcess
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
+
+class HTiMCBEGameBackend: public HTiGameBackend {
+public:
+  virtual bool Initialize() override { return HTi_ImplMCBE_Init() != 0; }
+
+  virtual LPCSTR GetTag() const override { return HT_ImplMCBE_Name; }
+
+  virtual bool ExpectProcess() const override {
+    return HTi_ImplMCBE_ExpectProcess() != 0;
+  }
+
+  virtual bool CheckEdition(HTGameEdition edition) const override {
+    return HTi_ImplMCBE_CheckEdition(edition) != 0;
+  }
 };
+
+// Self-registers into the static backend list when constructed.
+static HTiMCBEGameBackend s_mcbeGameBackend;
 
 #endif

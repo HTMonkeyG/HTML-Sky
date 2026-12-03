@@ -7,6 +7,7 @@
 #include <set>
 #include "htmodloader/htmodloader.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
 
 typedef std::pair<PFN_HTEventCallback, HMODULE> EventCallbackInfo;
 typedef std::set<EventCallbackInfo> EventSet;
@@ -20,7 +21,7 @@ HTMLAPIATTR PFN_HTVoidFunction HTMLAPI HTGetProcAddr(
   HMODULE hModule,
   LPCSTR name
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
 
   if (!hModule || !name)
     return HTiErrAndRet(HTError_InvalidParam, nullptr);
@@ -43,7 +44,7 @@ HTMLAPIATTR HTStatus HTMLAPI HTCommRegFunction(
   LPCSTR name,
   PFN_HTVoidFunction func
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
   ModRuntime *rt;
 
   if (!hModule || !name || !func)

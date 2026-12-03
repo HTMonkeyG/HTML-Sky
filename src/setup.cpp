@@ -1,6 +1,6 @@
 #include <mutex>
-
 #include "htinternal.hpp"
+#include "loaderbase.hpp"
 
 static std::mutex gGameStatusMutex;
 
@@ -9,19 +9,20 @@ void HTiSetGameStatus(
 ) {
   std::lock_guard<std::mutex> lock(gGameStatusMutex);
 
-  if (gGameStatus.edition)
+  HTGameStatus &status_ = HTiGetGameStatus();
+  if (status_.edition)
     // The game is initialized.
     return;
 
-  gGameStatus = *status;
+  status_ = *status;
 
   LOGI("Game info: \n");
-  LOGI("  pid = %lu\n", gGameStatus.pid);
-  LOGI("  baseAddr = 0x%p\n", gGameStatus.baseAddr);
+  LOGI("  pid = %lu\n", status_.pid);
+  LOGI("  baseAddr = 0x%p\n", status_.baseAddr);
 }
 
 void HTiSetupAll() {
-  std::wstring optionsPath(gPathDataWide);
+  std::wstring optionsPath = HTiGetLoaderBase()->GetPathData();
   optionsPath += L"\\options.json";
   HTiOptionsLoadFromFile(optionsPath.c_str());
 

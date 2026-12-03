@@ -3,7 +3,10 @@
 // ----------------------------------------------------------------------------
 #include "imgui.h"
 #include "htmodloader/htmodloader.h"
+#include "utils/pathutils.hpp"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
+#include "loaderbase.hpp"
 
 static thread_local HTError gLastError = HTError_Success;
 
@@ -38,7 +41,7 @@ HTMLAPIATTR VOID HTMLAPI HTGetGameStatus(
   HTGameStatus *status
 ) {
   if (status)
-    *status = gGameStatus;
+    *status = HTiGetLoaderBase()->GameStatus();
 }
 
 HTMLAPIATTR VOID HTMLAPI HTGetGameExeFolder(
@@ -47,7 +50,7 @@ HTMLAPIATTR VOID HTMLAPI HTGetGameExeFolder(
 ) {
   if (!result)
     return;
-  strcpy_s(result, maxLen, gPathGameExe);
+  strcpy_s(result, maxLen, HTiGetLoaderBase()->GetPathGameExe().c_str());
 }
 
 HTMLAPIATTR VOID HTMLAPI HTGetModFolder(
@@ -56,7 +59,7 @@ HTMLAPIATTR VOID HTMLAPI HTGetModFolder(
 ) {
   if (!result)
     return;
-  strcpy_s(result, maxLen, gPathMods);
+  strcpy_s(result, maxLen, HTiGetLoaderBase()->GetPathModsAnsi().c_str());
 }
 
 HTMLAPIATTR HMODULE HTMLAPI HTGetModuleHandle(
@@ -82,8 +85,9 @@ HTMLAPIATTR HMODULE HTMLAPI HTGetModuleHandle(
   }
 
   // Get module handle from name.
-  auto it = gModDataLoader.find(module);
-  if (it == gModDataLoader.end())
+  HTiHandleBarn::ManifestMap &manifests = HTiGetHandleBarn()->Manifests();
+  auto it = manifests.find(module);
+  if (it == manifests.end())
     return nullptr;
 
   return it->second.runtime->handle;
@@ -92,7 +96,7 @@ HTMLAPIATTR HMODULE HTMLAPI HTGetModuleHandle(
 HTMLAPIATTR HTHandle HTMLAPI HTGetModManifest(
   HMODULE hModule
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
 
   if (!hModule)
     return HT_INVALID_HANDLE;
@@ -188,7 +192,7 @@ HTMLAPIATTR HTStatus HTMLAPI HTOptionGetCustom(
   LPVOID data,
   UINT32 *cch
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
 
   // Param validation.
   if (!hModule)
@@ -244,7 +248,7 @@ HTMLAPIATTR HTStatus HTMLAPI HTOptionSetCustom(
   HTOptionType type,
   LPCVOID data
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
 
   if (!hModule || !data)
     return HTiErrAndRet(HTError_InvalidParam, HT_FAIL);
@@ -278,12 +282,12 @@ HTMLAPIATTR VOID HTMLAPI HTGetActiveBackendName(
   LPSTR game
 ) {
   if (gl) {
-    strncpy(gl, gActiveGLBackendName, 31);
+    strncpy(gl, HTiGetGLBackendName().c_str(), 31);
     gl[31] = 0;
   }
 
   if (game) {
-    strncpy(game, gActiveGameBackendName, 31);
+    strncpy(game, HTiGetGameBackendName().c_str(), 31);
     game[31] = 0;
   }
 }
@@ -312,7 +316,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathNormalize(
   if (!path)
     return 0;
 
-  std::wstring normalized = HTiPathNormalize(path);
+  std::wstring normalized = HTiPathUtils::Normalize(path);
 
   return copyOrReturn(
     result,
@@ -332,7 +336,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathJoin(
   for (int i = 0; paths[i]; i++)
     arrayPaths.push_back(paths[i]);
 
-  std::wstring joined = HTiPathJoin(arrayPaths);
+  std::wstring joined = HTiPathUtils::Join(arrayPaths);
 
   return copyOrReturn(
     result,
@@ -352,7 +356,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathResolve(
   for (int i = 0; paths[i]; i++)
     arrayPaths.push_back(paths[i]);
 
-  std::wstring resolved = HTiPathResolve(arrayPaths);
+  std::wstring resolved = HTiPathUtils::Resolve(arrayPaths);
 
   return copyOrReturn(
     result,
@@ -369,7 +373,7 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathRelative(
   if (!src || !dest)
     return 0;
 
-  std::wstring relative = HTiPathRelative(src, dest);
+  std::wstring relative = HTiPathUtils::Relative(src, dest);
 
   return copyOrReturn(
     result,
@@ -380,5 +384,5 @@ HTMLAPIATTR UINT32 HTMLAPI HTPathRelative(
 HTMLAPIATTR UINT32 HTMLAPI HTPathIsAbsolute(
   LPCWSTR path
 ) {
-  return HTiPathIsAbsolute(path);
+  return HTiPathUtils::IsAbsolute(path);
 }

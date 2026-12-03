@@ -22,6 +22,7 @@
 
 #include "htmodloader/backends/html_impl_vklayer.h"
 #include "htinternal.hpp"
+#include "backend.hpp"
 #include "htmodloader/htconfig.h"
 
 #ifdef HTML_USE_IMPL_VKLAYER
@@ -881,7 +882,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL HT_vkQueuePresentKHR(
   VkQueue queue,
   const VkPresentInfoKHR *pPresentInfo
 ) {
-  if (!gGameStatus.window)
+  if (!HTiGetGameStatus().window)
     return getDeviceDispatchTable(getQueueData(queue)->device->device)->QueuePresentKHR(queue, pPresentInfo);
   if (!gGuiStatus.isInited) {
     initVulkan();
@@ -1060,53 +1061,63 @@ static LONG WINAPI hook_RegEnumValueA(
   return result;
 }
 
-/**
- * Setup the vulkan layer injection.
- */
-int HTi_ImplVkLayer_Init() {
-  MH_STATUS s;
-  void *function;
+// ----------------------------------------------------------------------------
+// [SECTION] Backend Implementation
+// ----------------------------------------------------------------------------
 
-  LOG("[ImplVklayer][INFO] HTi_ImplVkLayer_Init() called.\n");
+class HTiVkLayerBackend: public HTiGLBackend {
+public:
+  /**
+   * Setup the vulkan layer injection.
+   */
+  virtual bool Initialize() override {
+    MH_STATUS s;
+    void *function;
 
-  strcpy(gPathLayerConfig, gPathDll);
-  strcat(gPathLayerConfig, "\\html-config.json");
+    LOG("[ImplVklayer][INFO] HTi_ImplVkLayer_Init() called.\n");
 
-  std::wstring path = HTiUtf8ToWstring(gPathLayerConfig);
-  if (!HTiFileExists(path.c_str())) {
-    // Try to create html-config.json
-    FILE *fd = _wfopen(path.c_str(), L"w+");
-    if (fd) {
-      LOG("[ImplVklayer][INFO] Create html-config.json at %ls\n", path.c_str());
-      fwrite(
-        HTTexts_DefaultLayerConfig,
-        sizeof(char),
-        sizeof(HTTexts_DefaultLayerConfig) - 1,
-        fd);
-      fclose(fd);
+    strcpy(gPathLayerConfig, HTiGetLoaderBase()->GetPathDll().c_str());
+    strcat(gPathLayerConfig, "\\html-config.json");
+
+    std::wstring path = HTiUtf8ToWstring(gPathLayerConfig);
+    if (!HTiFsUtils::FileExists(path.c_str())) {
+      // Try to create html-config.json
+      FILE *fd = _wfopen(path.c_str(), L"w+");
+      if (fd) {
+        LOG("[ImplVklayer][INFO] Create html-config.json at %ls\n", path.c_str());
+        fwrite(
+          HTTexts_DefaultLayerConfig,
+          sizeof(char),
+          sizeof(HTTexts_DefaultLayerConfig) - 1,
+          fd);
+        fclose(fd);
+      }
     }
+
+    s = MH_CreateHookApiEx(
+      L"advapi32.dll",
+      "RegEnumValueA",
+      (void *)hook_RegEnumValueA,
+      (void **)&fn_RegEnumValueA,
+      &function
+    );
+    if (s != MH_OK)
+      return 0;
+    if (MH_EnableHook(function) != MH_OK)
+      return 0;
+
+    LOG("[ImplVklayer][INFO] Hooked RegEnumValueA(): 0x%p\n", function);
+
+    return 1;
   }
 
-  s = MH_CreateHookApiEx(
-    L"advapi32.dll",
-    "RegEnumValueA",
-    (void *)hook_RegEnumValueA,
-    (void **)&fn_RegEnumValueA,
-    &function
-  );
-  if (s != MH_OK)
-    return 0;
-  if (MH_EnableHook(function) != MH_OK)
-    return 0;
+  virtual LPCSTR GetTag() const override { return HT_ImplVkLayer_Name; }
 
-  LOG("[ImplVklayer][INFO] Hooked RegEnumValueA(): 0x%p\n", function);
-
-  return 1;
-}
-
-const HTiBackendRegister g_register_ImplVkLayer{
-  HT_ImplVkLayer_Name,
-  HTi_ImplVkLayer_Init
+  // The Vulkan layer initializes ImGui from its present hook.
+  virtual void TrySetupImGui() override { }
 };
+
+// Self-registers into the static backend list when constructed.
+static HTiVkLayerBackend s_vkLayerBackend;
 
 #endif

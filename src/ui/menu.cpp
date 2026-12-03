@@ -3,6 +3,7 @@
 #include "imgui.h"
 
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
 
 // Widget widths.
 #define HOTKEY_DISPLAY_WIDTH 120.0
@@ -141,7 +142,8 @@ static void displayAndUpdateKeys() {
     cursor = gMenuKeyBindMaxPosX;
 
   ImGui::PushTextWrapPos(500.0);
-  for (auto modIt = gModDataRuntime.begin(); modIt != gModDataRuntime.end(); modIt++) {
+  HTiHandleBarn::RuntimeMap &runtimes = HTiGetHandleBarn()->Runtimes();
+  for (auto modIt = runtimes.begin(); modIt != runtimes.end(); modIt++) {
     ModRuntime *rt = &modIt->second;
     if (rt->keyBinds.empty() || !rt->hasRegisteredKeys)
       continue;
@@ -275,7 +277,8 @@ void HTiMenuModList() {
   spacing.y = 1;
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, spacing);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(3, 3));
-  for (auto it = gModDataLoader.begin(); it != gModDataLoader.end(); ++it, i++) {
+  HTiHandleBarn::ManifestMap &manifests = HTiGetHandleBarn()->Manifests();
+  for (auto it = manifests.begin(); it != manifests.end(); ++it, i++) {
     ModManifest &manifest = it->second;
 
     // Don't display mods that isn't expanded successfully.
