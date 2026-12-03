@@ -16,6 +16,7 @@
 #include "htmodloader/htmodloader.h"
 #include "htmodloader/htconfig.h"
 #include "htaliases.h"
+#include "loaderbase.hpp"
 
 // ----------------------------------------------------------------------------
 // [SECTION] Mod loader logger.
@@ -71,14 +72,6 @@ typedef std::lock_guard<HTMutexShared> HTLockShared;
 
 typedef std::lock_guard<HTMutex> HTLockMutex;
 
-extern HTGameStatus gGameStatus;
-extern char gPathDll[MAX_PATH]
-  , gPathGameExe[MAX_PATH]
-  , gPathData[MAX_PATH]
-  , gPathMods[MAX_PATH]
-  , gPathGuiIni[MAX_PATH];
-extern wchar_t gPathModsWide[MAX_PATH]
-  , gPathDataWide[MAX_PATH];
 extern HANDLE gHeap
   , gEventGuiInit;
 extern HMODULE gModLoaderHandle;

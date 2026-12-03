@@ -10,6 +10,7 @@
 #include "proxy/winhttp-proxy.h"
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "loaderbase.hpp"
 
 static HMODULE hWinHttp;
 
@@ -106,7 +107,8 @@ BOOL APIENTRY DllMain(
       // Not the correct game process, act as winhttp.dll.
       return TRUE;
 
-    initPaths(hModule);
+    auto loaderBase = new HTiLoaderBase();
+    loaderBase->Initialize(hModule);
 
     // No log file and console by default.
 #ifdef HTML_ENABLE_LOGGER

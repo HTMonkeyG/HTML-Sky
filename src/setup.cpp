@@ -1,5 +1,4 @@
 #include <mutex>
-
 #include "htinternal.hpp"
 
 static std::mutex gGameStatusMutex;
@@ -9,11 +8,12 @@ void HTiSetGameStatus(
 ) {
   std::lock_guard<std::mutex> lock(gGameStatusMutex);
 
-  if (gGameStatus.edition)
+  HTGameStatus &status_ = HTiGetLoaderBase()->GameStatus();
+  if (status_.edition)
     // The game is initialized.
     return;
 
-  gGameStatus = *status;
+  status_ = *status;
 
   LOGI("Game info: \n");
   LOGI("  pid = %lu\n", gGameStatus.pid);

@@ -1,11 +1,13 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "htmodloader/htmodloader.h"
+#include "htaliases.h"
+#include "utils/assert.hpp"
 
 void HTiAssertImpl(
   LPCSTR expression,
   LPCSTR file,
-  UINT32 line
+  u32    line
 ) {
   char buf[1024];
 
@@ -27,7 +29,7 @@ void HTiAssertImpl(
 void HTiAssertMsgImpl(
   LPCSTR expression,
   LPCSTR file,
-  UINT32 line,
+  u32    line,
   LPCSTR msg,
   ...
 ) {
