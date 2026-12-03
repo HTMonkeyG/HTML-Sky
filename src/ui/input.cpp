@@ -395,10 +395,10 @@ ImGuiKey HTKeyToImGuiKey(HTKeyCode key) {
  * Hook the window process of the game.
  */
 void HTiInstallInputHook() {
-  if (!gGameStatus.window)
+  if (!HTiGetGameStatus().window)
     return;
   gWndProcOrigin = (WNDPROC)SetWindowLongPtrW(
-    gGameStatus.window,
+    HTiGetGameStatus().window,
     GWLP_WNDPROC,
     (LONG_PTR)HTWndProc);
 }
@@ -407,9 +407,9 @@ void HTiInstallInputHook() {
  * Release the window callback hook of the game.
  */
 void HTiUninstallInputHook() {
-  if (gGameStatus.window && gWndProcOrigin)
+  if (HTiGetGameStatus().window && gWndProcOrigin)
     (void)SetWindowLongPtrW(
-      gGameStatus.window,
+      HTiGetGameStatus().window,
       GWLP_WNDPROC,
       (LONG_PTR)gWndProcOrigin);
 }

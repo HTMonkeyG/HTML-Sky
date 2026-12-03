@@ -6,6 +6,7 @@
 #include "utils/texts.h"
 #include "htmodloader/htmodloader.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
 
 // Cooldown timer in frames.
 #define HOTKEY_MODIFY_COOLDOWN 5
@@ -32,7 +33,7 @@ void HTiHotkeyDispatch(
   flags &= HTKeyEventFlags_Mask;
 
   {
-    std::lock_guard<std::mutex> lock(gModDataLock);
+    std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
     auto it = gHotkeyCallbacks.find(key);
     if (it == gHotkeyCallbacks.end())
       return;
@@ -102,7 +103,7 @@ HTMLAPIATTR HTHandle HTMLAPI HTHotkeyRegisterEx(
   HTKeyCode defaultCode,
   HTHotkeyFlags flags
 ) {
-  std::lock_guard<std::mutex> lock(gModDataLock);
+  std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
   ModRuntime *rt;
   ModKeyBind *result;
 
@@ -188,7 +189,7 @@ static HTStatus HTHotkeyBindEx(
   event.down = 0;
 
   {
-    std::lock_guard<std::mutex> lock(gModDataLock);
+    std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
     gHotkeyCallbacks[kb->key].erase(kb);
     kb->key = keyCode;
     if (keyCode)
@@ -246,7 +247,7 @@ HTMLAPIATTR HTStatus HTMLAPI HTHotkeyListen(
 
   kb = (ModKeyBind *)hKey;
   {
-    std::lock_guard<std::mutex> lock(gModDataLock);
+    std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
     kb->listener = callback;
   }
 
@@ -266,7 +267,7 @@ HTMLAPIATTR HTStatus HTMLAPI HTHotkeyUnlisten(
 
   kb = (ModKeyBind *)hKey;
   {
-    std::lock_guard<std::mutex> lock(gModDataLock);
+    std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
     kb->listener = nullptr;
   }
 

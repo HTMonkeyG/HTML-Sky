@@ -8,6 +8,8 @@
 #include "htmodloader/htmodloader.h"
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
+#include "loaderbase.hpp"
 
 // Package name should only contains `a-z A-Z 0-9 _ . @ / -`.
 static inline bool validatePackageName(
@@ -34,7 +36,7 @@ static inline bool validateDllPath(
   const std::wstring &path
 ) {
   std::wstring rel = HTiPathUtils::Relative(
-    gPathModsWide,
+    HTiGetLoaderBase()->GetPathMods(),
     path);
 
   if (rel.empty())
@@ -59,7 +61,7 @@ static inline std::string getStringValueFrom(
 bool ModManifest::readFromFile(
   const std::wstring &modFolderName
 ) {
-  std::wstring folder(gPathModsWide);
+  std::wstring folder(HTiGetLoaderBase()->GetPathMods());
 
   // Get the mod folder.
   folder = HTiPathUtils::Join({folder, modFolderName});
@@ -175,7 +177,7 @@ bool ModManifest::readDependencies(
 static void scanMods() {
   HANDLE hFindFile;
   WIN32_FIND_DATAW findData;
-  std::wstring modsFolderPath(gPathModsWide);
+  std::wstring modsFolderPath(HTiGetLoaderBase()->GetPathMods());
 
   LOGI("Scanning mods...\n");
 
@@ -204,7 +206,8 @@ static void scanMods() {
 
     // When scanning mods, the mod data won't be accessed by multiple threads,
     // so we don't need to protect it.
-    if (gModDataLoader.find(manifest.meta.packageName) != gModDataLoader.end()) {
+    HTiHandleBarn *barn = HTiGetHandleBarn();
+    if (barn->FindManifest(manifest.meta.packageName)) {
       // Skip duplicated mods.
       LOGW("Duplicated package name %s, skipped.\n", manifest.meta.packageName.c_str());
       continue;
@@ -212,7 +215,7 @@ static void scanMods() {
 
     manifest.status = ModStatus_Ok;
     manifest.runtime = nullptr;
-    gModDataLoader[manifest.meta.packageName] = manifest;
+    barn->Manifests()[manifest.meta.packageName] = manifest;
 
     LOGI("Scanned mod %s.\n", manifest.modName.data());
   } while (FindNextFileW(hFindFile, &findData));
@@ -256,7 +259,9 @@ static bool visitMod(
   if (state == VS_DEAD)
     return false;
 
-  ModManifest &manifest = gModDataLoader[pkg];
+  HTiHandleBarn *barn = HTiGetHandleBarn();
+  ModManifest &manifest = barn->ManifestFor(pkg);
+  HTiHandleBarn::ManifestMap &manifests = barn->Manifests();
 
   if (state == VS_VISITING) {
     // Back-edge detected: this package is part of a dependency cycle.
@@ -269,9 +274,9 @@ static bool visitMod(
   state = VS_VISITING;
 
   for (const ModDependency &dep: manifest.dependencies) {
-    auto it = gModDataLoader.find(dep.packageName);
- 
-    if (it == gModDataLoader.end()) {
+    auto it = manifests.find(dep.packageName);
+
+    if (it == manifests.end()) {
       LOGW("Dependency %s not found for %s, discarding.\n",
         dep.packageName.c_str(),
         pkg.c_str());
@@ -318,11 +323,12 @@ static bool visitMod(
 static std::vector<ModManifest *> resolveMods() {
   std::map<std::string, int> states;
   std::vector<ModManifest *> result;
- 
-  for (auto &pair: gModDataLoader)
+  HTiHandleBarn::ManifestMap &manifests = HTiGetHandleBarn()->Manifests();
+
+  for (auto &pair: manifests)
     states[pair.first] = VS_UNVISITED;
- 
-  for (auto &pair: gModDataLoader) {
+
+  for (auto &pair: manifests) {
     if (states[pair.first] == VS_UNVISITED)
       visitMod(pair.first, states, result);
   }
@@ -376,8 +382,8 @@ static void expandMods(
       // While the mods are loading one by one, subthreads created by the mods
       // may access mod data structs at the same time, so we need a global
       // lock.
-      std::lock_guard<std::mutex> lock(gModDataLock);
-      runtimeData = &gModDataRuntime[hMod];
+      std::lock_guard<std::mutex> lock(HTiGetHandleBarn()->Mutex());
+      runtimeData = &HTiGetHandleBarn()->RuntimeFor(hMod);
       runtimeData->handle = hMod;
       runtimeData->manifest = mod;
       getModExportedFunctions(runtimeData);
@@ -428,8 +434,9 @@ HTStatus HTiLoadMods() {
 
 HTStatus HTiEnableMods() {
   PFN_HTModOnEnable fn;
+  HTiHandleBarn::RuntimeMap &runtimes = HTiGetHandleBarn()->Runtimes();
 
-  for (auto it = gModDataRuntime.begin(); it != gModDataRuntime.end(); it++) {
+  for (auto it = runtimes.begin(); it != runtimes.end(); it++) {
     const char *modName = it->second.manifest->modName.c_str();
     (void)modName;
 

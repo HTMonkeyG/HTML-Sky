@@ -1,44 +1,28 @@
 #include <windows.h>
 #include "utils/stringutils.hpp"
+#include "utils/fsutils.hpp"
 #include "backend.hpp"
+#include "handlebarn.hpp"
 #include "loaderbase.hpp"
-
-// ----------------------------------------------------------------------------
-// [SECTION] Helper Functions
-// ----------------------------------------------------------------------------
-
-namespace {
-
-std::wstring getModulePathW(HMODULE hModule) {
-  std::wstring buf(MAX_PATH, L'\0');
-  for (;;) {
-    const DWORD n = GetModuleFileNameW(
-      hModule, buf.data(), static_cast<DWORD>(buf.size()));
-    if (n == 0)
-      return {};
-    if (n < buf.size()) {
-      buf.resize(n);
-      return buf;
-    }
-    buf.resize(buf.size() * 2);
-  }
-}
-
-bool stripFilenameW(std::wstring &p) {
-  const auto pos = p.find_last_of(L"\\/");
-  if (pos == std::wstring::npos)
-    return false;
-  p.resize(pos);
-  return true;
-};
-
-} // namespace <annoymous>
 
 // ----------------------------------------------------------------------------
 // [SECTION] HTiLoaderBase
 // ----------------------------------------------------------------------------
 
 static HTiLoaderBase *s_LoaderBase = nullptr;
+
+HTiLoaderBase::~HTiLoaderBase() {
+  delete m_backendBarn;
+  delete m_handleBarn;
+
+  if (m_eventGuiInit)
+    CloseHandle(m_eventGuiInit);
+  if (m_heap)
+    HeapDestroy(m_heap);
+
+  if (s_LoaderBase == this)
+    s_LoaderBase = nullptr;
+}
 
 void HTiLoaderBase::Initialize(
   HMODULE hModuleDll
@@ -47,17 +31,16 @@ void HTiLoaderBase::Initialize(
   if (s_LoaderBase) __debugbreak();
   s_LoaderBase = this;
 
-  m_Alloc();
+  m_loaderHandle = hModuleDll;
   m_InitializePaths(hModuleDll);
+  m_Alloc();
 }
 
 void HTiLoaderBase::m_InitializePaths(
   HMODULE hModuleDll
 ) {
-  m_loaderHandle = hModuleDll;
-
-  std::wstring dllPathW = getModulePathW(hModuleDll);
-  std::wstring exePathW = getModulePathW(nullptr);
+  std::wstring dllPathW = HTiFsUtils::GetModulePathW(hModuleDll);
+  std::wstring exePathW = HTiFsUtils::GetModulePathW(nullptr);
   if (dllPathW.empty() || exePathW.empty())
     return;
 
@@ -86,15 +69,22 @@ void HTiLoaderBase::m_InitializePaths(
 
   m_pathGuiIni   = wcstoutf8(guiIniPathW);
 
-  if (!HTiFsUtils::FolderExists(m_pathDataWide.c_str()))
+  if (!HTiFsUtils::FolderExists(m_pathDataWide))
     CreateDirectoryW(m_pathDataWide.c_str(), nullptr);
-  if (!HTiFsUtils::FolderExists(m_pathModsWide.c_str()))
+  if (!HTiFsUtils::FolderExists(m_pathModsWide))
     CreateDirectoryW(m_pathModsWide.c_str(), nullptr);
 }
 
 void HTiLoaderBase::m_Alloc() {
-  //m_backendBarn = new HTiBackendBarn();
-  //m_backendBarn->Initialize();
+  // Create the independent heap used by HTMemAlloc().
+  m_heap = HeapCreate(0, 0, 0);
+  // The gui init event is set by HTiBackendGLInitComplete().
+  m_eventGuiInit = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+
+  // Mod data is owned by the handle barn, backends by the backend barn.
+  m_handleBarn = new HTiHandleBarn();
+  m_backendBarn = new HTiBackendBarn();
+  m_backendBarn->Initialize();
 }
 
 // ----------------------------------------------------------------------------

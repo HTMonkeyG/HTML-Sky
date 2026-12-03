@@ -11,6 +11,8 @@
 
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
+#include "loaderbase.hpp"
 
 bool gShowMainMenu = true
   , gShowDebugger = false;
@@ -28,7 +30,7 @@ ImFont *gFontMono = nullptr
  * active, and restore the game's original input context afterwards.
  */
 static void HTiUpdateImeContext(bool wantTextInput) {
-  HWND hWnd = gGameStatus.window;
+  HWND hWnd = HTiGetGameStatus().window;
   if (!hWnd)
     return;
 
@@ -53,7 +55,7 @@ static void HTiUpdateImeContext(bool wantTextInput) {
  * `HTiBackendGLEnterCritical()`.
  */
 void HTiInitGUI() {
-  if (!gGameStatus.window)
+  if (!HTiGetGameStatus().window)
     return;
   if (ImGui::GetCurrentContext())
     // Prevent duplicate initialization.
@@ -62,17 +64,17 @@ void HTiInitGUI() {
   // Initialize ImGui.
   ImGui::CreateContext();
   // Let ImGui's default IME handler position the composition/candidate window.
-  ImGui::GetMainViewport()->PlatformHandleRaw = gGameStatus.window;
-  ImGui_ImplWin32_Init(gGameStatus.window);
+  ImGui::GetMainViewport()->PlatformHandleRaw = HTiGetGameStatus().window;
+  ImGui_ImplWin32_Init(HTiGetGameStatus().window);
   // ImGui_ImplVulkan_Init() is called in layer.cpp by renderGui(), logically
   // after calling HTiInitGUI().
   ImGuiIO &io = ImGui::GetIO();
   ImGuiStyle &style = ImGui::GetStyle();
-  io.IniFilename = gPathGuiIni;
+  io.IniFilename = HTiGetLoaderBase()->GetPathGuiIni().c_str();
   io.LogFilename = nullptr;
 
   // Scale the window by dpi.
-  f32 dpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(gGameStatus.window);
+  f32 dpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(HTiGetGameStatus().window);
   style.ScaleAllSizes(dpiScale);
   io.FontGlobalScale = dpiScale;
 
@@ -137,7 +139,8 @@ void HTiUpdateGUI() {
   ImGuiIO &io = ImGui::GetIO();
 
   // Draw all windows.
-  for (auto it = gModDataRuntime.begin(); it != gModDataRuntime.end(); it++) {
+  HTiHandleBarn::RuntimeMap &runtimes = HTiGetHandleBarn()->Runtimes();
+  for (auto it = runtimes.begin(); it != runtimes.end(); it++) {
     PFN_HTModRenderGui guiRenderer = (PFN_HTModRenderGui)it->second.loaderFunc.pfn_HTModRenderGui;
     if (guiRenderer)
       guiRenderer(io.DeltaTime, nullptr);

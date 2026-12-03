@@ -23,10 +23,10 @@ typedef HWND (WINAPI *PFN_CreateWindowExW)(
 static PFN_CreateWindowExA fn_CreateWindowExA = nullptr;
 static PFN_CreateWindowExW fn_CreateWindowExW = nullptr;
 
-static i32 editionCheck(
+i32 HTi_ImplMCBE_CheckEdition(
   HTGameEdition edition
 ) {
-  HTGameEdition local = gGameStatus.edition;
+  HTGameEdition local = HTiGetGameStatus().edition;
   if (
     edition == HT_ImplMCBE_EditionAll
     && (local == HT_ImplMCBE_EditionChinese || local == HT_ImplMCBE_EditionInternation)
@@ -46,7 +46,7 @@ static i32 checkWindowAndSetupAW(
   HTGameStatus status;
   HTGameEdition edition = HT_ImplNull_EditionUnknown;
 
-  if (gGameStatus.window)
+  if (HTiGetGameStatus().window)
     return 0;
 
   LOG("[ImplMCBE][INFO] checkWindowAndSetupAW() called for hWnd: 0x%p.\n", hWnd);
@@ -75,7 +75,7 @@ static i32 checkWindowAndSetupAW(
   LOG("[ImplMCBE][INFO] Game status set for hWnd: 0x%p.\n", hWnd);
 
   // Set edition check function.
-  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)editionCheck);
+  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)HTi_ImplMCBE_CheckEdition);
 
   // Load mods.
   HTiSetupAll();
@@ -207,11 +207,5 @@ int HTi_ImplMCBE_Init() {
 
   return 1;
 }
-
-const HTiBackendRegister g_register_ImplMCBE{
-  HT_ImplMCBE_Name,
-  HTi_ImplMCBE_Init,
-  HTi_ImplMCBE_ExpectProcess
-};
 
 #endif

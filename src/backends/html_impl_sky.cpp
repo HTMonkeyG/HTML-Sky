@@ -27,10 +27,10 @@ typedef HWND (WINAPI *PFN_CreateWindowExW)(
 static PFN_CreateWindowExA fn_CreateWindowExA;
 static PFN_CreateWindowExW fn_CreateWindowExW;
 
-static i32 editionCheck(
+i32 HTi_ImplSky_CheckEdition(
   HTGameEdition edition
 ) {
-  HTGameEdition local = gGameStatus.edition;
+  HTGameEdition local = HTiGetGameStatus().edition;
   if (
     edition == HT_ImplSky_EditionAll
     && (local == HT_ImplSky_EditionChinese || local == HT_ImplSky_EditionInternation)
@@ -50,7 +50,7 @@ static i32 checkWindowAndSetupAW(
   HTGameStatus status;
   HTGameEdition edition = HT_ImplNull_EditionUnknown;
 
-  if (gGameStatus.window)
+  if (HTiGetGameStatus().window)
     return 0;
 
   LOG("[ImplSky][INFO] checkWindowAndSetupAW() called for hWnd: 0x%p.\n", hWnd);
@@ -81,7 +81,7 @@ static i32 checkWindowAndSetupAW(
   LOG("[ImplSky][INFO] Game status set for hWnd: 0x%p.\n", hWnd);
 
   // Set edition check function.
-  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)editionCheck);
+  HTiBackendSetEditionCheckFunc((PFN_HTVoidFunction)HTi_ImplSky_CheckEdition);
 
   // Load mods.
   HTiSetupAll();
@@ -213,11 +213,5 @@ int HTi_ImplSky_Init() {
 
   return 1;
 }
-
-const HTiBackendRegister g_register_ImplSky{
-  HT_ImplSky_Name,
-  HTi_ImplSky_Init,
-  HTi_ImplSky_ExpectProcess
-};
 
 #endif

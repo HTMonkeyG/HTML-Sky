@@ -6,6 +6,8 @@
 #include "htmodloader/htmodloader.h"
 #include "utils/texts.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
+#include "loaderbase.hpp"
 
 HTHandle hKeyMenuToggle = nullptr;
 
@@ -19,9 +21,11 @@ static HTiSemVer getSelfVersion() {
 static HTStatus HTMLAPI modOnInit(
   void *
 ) {
-  //HTCommRegFunction(gModLoaderHandle, "HT");
+  HMODULE hLoader = HTiGetLoaderBase()->GetLoaderHandle();
+
+  //HTCommRegFunction(hLoader, "HT");
   hKeyMenuToggle = HTHotkeyRegister(
-    gModLoaderHandle,
+    hLoader,
     "Toggle menu display",
     HTKey_GraveAccent);
   HTHotkeyListen(
@@ -31,9 +35,12 @@ static HTStatus HTMLAPI modOnInit(
 }
 
 void HTiBootstrap() {
-  std::lock_guard<std::mutex> lock(gModDataLock);
-  ModManifest *manifestSelf = &gModDataLoader[HTTexts_ModLoaderPackageName];
-  ModRuntime *runtimeSelf = &gModDataRuntime[gModLoaderHandle];
+  HMODULE hLoader = HTiGetLoaderBase()->GetLoaderHandle();
+  HTiHandleBarn *barn = HTiGetHandleBarn();
+  std::lock_guard<std::mutex> lock(barn->Mutex());
+
+  ModManifest *manifestSelf = &barn->ManifestFor(HTTexts_ModLoaderPackageName);
+  ModRuntime *runtimeSelf = &barn->RuntimeFor(hLoader);
 
   // Set manifest data.
   manifestSelf->meta.packageName = HTTexts_ModLoaderPackageName;
@@ -45,7 +52,7 @@ void HTiBootstrap() {
   manifestSelf->runtime = runtimeSelf;
 
   // Set runtime data.
-  runtimeSelf->handle = gModLoaderHandle;
+  runtimeSelf->handle = hLoader;
   runtimeSelf->manifest = manifestSelf;
   runtimeSelf->loaderFunc.pfn_HTModOnEnable = nullptr;
   runtimeSelf->loaderFunc.pfn_HTModOnInit = modOnInit;

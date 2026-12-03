@@ -881,7 +881,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL HT_vkQueuePresentKHR(
   VkQueue queue,
   const VkPresentInfoKHR *pPresentInfo
 ) {
-  if (!gGameStatus.window)
+  if (!HTiGetGameStatus().window)
     return getDeviceDispatchTable(getQueueData(queue)->device->device)->QueuePresentKHR(queue, pPresentInfo);
   if (!gGuiStatus.isInited) {
     initVulkan();
@@ -1069,7 +1069,7 @@ int HTi_ImplVkLayer_Init() {
 
   LOG("[ImplVklayer][INFO] HTi_ImplVkLayer_Init() called.\n");
 
-  strcpy(gPathLayerConfig, gPathDll);
+  strcpy(gPathLayerConfig, HTiGetLoaderBase()->GetPathDll().c_str());
   strcat(gPathLayerConfig, "\\html-config.json");
 
   std::wstring path = HTiUtf8ToWstring(gPathLayerConfig);
@@ -1103,10 +1103,5 @@ int HTi_ImplVkLayer_Init() {
 
   return 1;
 }
-
-const HTiBackendRegister g_register_ImplVkLayer{
-  HT_ImplVkLayer_Name,
-  HTi_ImplVkLayer_Init
-};
 
 #endif

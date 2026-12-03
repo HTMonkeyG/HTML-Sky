@@ -218,7 +218,7 @@ HTMLAPIATTR void *HTMLAPI HTSigScanEx(
     return nullptr;
 
   if (!moduleName)
-    moduleName = gGameProcessName.c_str();
+    moduleName = HTiGetGameProcessName().c_str();
 
   switch (signature->indirect) {
     case HT_SCAN_DIRECT:

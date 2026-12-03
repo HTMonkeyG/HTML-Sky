@@ -17,7 +17,7 @@ i32 HTiInitLDB() {
   leveldb_options_set_compression(options, leveldb_no_compression);
   leveldb_options_set_create_if_missing(options, 1);
 
-  std::wstring dbPathWide{gPathDataWide};
+  std::wstring dbPathWide{HTiGetLoaderBase()->GetPathData()};
   dbPathWide += L"\\persistent";
 
   gLevelDB = leveldb_open(

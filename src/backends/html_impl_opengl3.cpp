@@ -81,12 +81,12 @@ static void doRender(
 
   ImGui::Render();
 
-  HDC hGameDC = GetDC(gGameStatus.window);
+  HDC hGameDC = GetDC(HTiGetGameStatus().window);
   if (
     hGameDC != hDC
     || (fn_wglGetCurrentDC && fn_wglGetCurrentDC() != hGameDC)
   )
-    return (void)ReleaseDC(gGameStatus.window, hGameDC);;
+    return (void)ReleaseDC(HTiGetGameStatus().window, hGameDC);;
 
   // Since we hooked wglSwapBuffers, the render pass can be considered as ended,
   // so we don't save and restore GL states.
@@ -185,10 +185,5 @@ int HTi_ImplOpenGL3_Shutdown() {
   FreeLibrary(hDllOpengl32);
   return 1;
 }
-
-const HTiBackendRegister g_register_ImplOpenGL3{
-  HT_ImplOpenGL3_Name,
-  HTi_ImplOpenGL3_Init
-};
 
 #endif

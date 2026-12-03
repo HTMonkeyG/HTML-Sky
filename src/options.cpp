@@ -4,12 +4,12 @@
 #include "imgui.h"
 #include "htmodloader/htmodloader.h"
 #include "htinternal.hpp"
+#include "handlebarn.hpp"
+#include "loaderbase.hpp"
 
 #define HT_OPTIONS_SAVE_RATE 5.0f
 
 static f32 gOptionsDirtyTimer = 0.0f;
-
-ModLoaderOptions gModLoaderOptions;
 
 /**
  * "key_bindings": {
@@ -113,7 +113,7 @@ static void deserializeAllMods(
     if (!cJSON_IsObject(item))
       continue;
 
-    ModRuntime *fakeRT = &gModLoaderOptions.modOptions[packageName];
+    ModRuntime *fakeRT = &HTiGetHandleBarn()->Options()[packageName];
 
     deserializeModKeyBinds(
       item,
@@ -148,7 +148,7 @@ void HTiOptionsLoadFor(
   ModRuntime *realRT
 ) {
   auto &packageName = realRT->manifest->meta.packageName;
-  auto pOption = &gModLoaderOptions.modOptions;
+  auto pOption = &HTiGetHandleBarn()->Options();
 
   auto modOption = pOption->find(packageName);
   if (modOption != pOption->end()) {
@@ -172,7 +172,7 @@ void HTiOptionsUpdate(
     gOptionsDirtyTimer -= timeElapsed;
     if (gOptionsDirtyTimer <= 0.0f) {
       // Save options.
-      std::wstring path(gPathDataWide);
+      std::wstring path(HTiGetLoaderBase()->GetPathData());
       path += L"\\options.json";
       HTiOptionsWriteToFile(path.c_str());
       gOptionsDirtyTimer = 0.0f;
@@ -200,7 +200,7 @@ static void saveOptionsForMod(
   cJSON *modOptions,
   const std::string &packageName
 ) {
-  auto fakeRT = &gModLoaderOptions.modOptions[packageName];
+  auto fakeRT = &HTiGetHandleBarn()->Options()[packageName];
   cJSON *singleMod = cJSON_CreateObject()
     , *keyBindings = cJSON_CreateObject()
     , *customized = cJSON_CreateObject();
@@ -252,14 +252,15 @@ static void saveOptionsForMod(
 
 // Write all options to a JSON object.
 static cJSON *HTiOptionsWriteToMem() {
-  auto &memOptions = gModLoaderOptions.modOptions;
+  auto &memOptions = HTiGetHandleBarn()->Options();
   cJSON *root = cJSON_CreateObject()
     , *modOptions = cJSON_CreateObject();
 
   cJSON_AddItemToObject(root, "mod_options", modOptions);
 
-  // Merge all options to gModLoaderOptions.modOptions.
-  for (auto it = gModDataRuntime.begin(); it != gModDataRuntime.end(); it++) {
+  // Merge all options to the option map of the handle barn.
+  HTiHandleBarn::RuntimeMap &runtimes = HTiGetHandleBarn()->Runtimes();
+  for (auto it = runtimes.begin(); it != runtimes.end(); it++) {
     auto fakeRT = &memOptions[it->second.manifest->meta.packageName];
     // Merge options.
     mergeOptionsForMod(fakeRT, &it->second);

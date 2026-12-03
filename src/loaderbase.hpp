@@ -3,23 +3,35 @@
 
 #include <string>
 #include <windows.h>
-#include "htinternal.hpp"
 #include "backend.hpp"
+
+class HTiHandleBarn;
 
 class HTiLoaderBase {
 public:
-  ~HTiLoaderBase() = default;
   HTiLoaderBase() = default;
+  ~HTiLoaderBase();
   HTiLoaderBase(HTiLoaderBase &&) = default;
   HTiLoaderBase(const HTiLoaderBase &) = delete;
   HTiLoaderBase &operator=(const HTiLoaderBase &) = delete;
 
   inline std::string GetPathDll() const { return m_pathDll; }
   inline std::string GetPathGameExe() const { return m_pathGameExe; }
+  inline std::string GetPathDataAnsi() const { return m_pathData; }
+  inline std::string GetPathModsAnsi() const { return m_pathMods; }
   inline std::wstring GetPathData() const { return m_pathDataWide; }
   inline std::wstring GetPathMods() const { return m_pathModsWide; }
+  // Returns a reference because ImGui keeps the pointer to the .ini file.
+  inline const std::string &GetPathGuiIni() const { return m_pathGuiIni; }
+
+  inline HMODULE GetLoaderHandle() const { return m_loaderHandle; }
+  inline HANDLE GetHeap() const { return m_heap; }
+  inline HANDLE GetEventGuiInit() const { return m_eventGuiInit; }
 
   inline HTGameStatus &GameStatus() { return m_gameStatus; }
+
+  inline HTiBackendBarn *GetBackendBarn() const { return m_backendBarn; }
+  inline HTiHandleBarn *GetHandleBarn() const { return m_handleBarn; }
 
   void Initialize(HMODULE hModuleDll);
 
@@ -66,6 +78,7 @@ private:
   // - Loader Objects
 
   HTiBackendBarn *m_backendBarn = nullptr;
+  HTiHandleBarn *m_handleBarn = nullptr;
 };
 
 HTiLoaderBase *HTiGetLoaderBase();

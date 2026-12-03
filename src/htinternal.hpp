@@ -72,9 +72,23 @@ typedef std::lock_guard<HTMutexShared> HTLockShared;
 
 typedef std::lock_guard<HTMutex> HTLockMutex;
 
-extern HANDLE gHeap
-  , gEventGuiInit;
-extern HMODULE gModLoaderHandle;
+// Convenience accessors for the state owned by HTiLoaderBase. The loader base
+// must have been initialized before calling these functions.
+static inline HTGameStatus &HTiGetGameStatus() {
+  return HTiGetLoaderBase()->GameStatus();
+}
+
+static inline const std::string &HTiGetGLBackendName() {
+  return HTiGetLoaderBase()->GetBackendBarn()->GetGLBackendName();
+}
+
+static inline const std::string &HTiGetGameBackendName() {
+  return HTiGetLoaderBase()->GetBackendBarn()->GetGameBackendName();
+}
+
+static inline const std::wstring &HTiGetGameProcessName() {
+  return HTiGetLoaderBase()->GetBackendBarn()->GetGameProcessName();
+}
 
 // ----------------------------------------------------------------------------
 // [SECTION] Codepage, file and path.
@@ -422,49 +436,20 @@ struct ModHook {
   std::string name;
 };
 
-extern std::map<std::string, ModManifest> gModDataLoader;
-extern std::map<HMODULE, ModRuntime> gModDataRuntime;
-extern std::unordered_map<HTHandle, HTHandleType> gHandleTypes;
-// We use a single global lock to protect all of the above structs simply.
-extern std::mutex gModDataLock;
-
-// We assume that the API function has already obtained the mutex when calling
-// the following function.
-static inline ModRuntime *HTiGetModRuntime(
-  HMODULE hModule
-) {
-  auto it = gModDataRuntime.find(hModule);
-  if (it == gModDataRuntime.end())
-    return nullptr;
-  return &it->second;
-}
+// The mod data is owned by HTiHandleBarn. Callers must hold the handle barn's
+// mutex when accessing the containers directly.
+ModRuntime *HTiGetModRuntime(
+  HMODULE hModule);
 
 // Register a handle as given type.
-static inline bool HTiRegisterHandle(
+bool HTiRegisterHandle(
   HTHandle handle,
-  HTHandleType type
-) {
-  if (!handle)
-    return false;
-  auto it = gHandleTypes.find(handle);
-  if (it != gHandleTypes.end())
-    return false;
-  gHandleTypes[handle] = type;
-  return true;
-}
+  HTHandleType type);
 
 // Check if the handle is registered as given type.
-static inline bool HTiCheckHandleType(
+bool HTiCheckHandleType(
   HTHandle handle,
-  HTHandleType type
-) {
-  auto it = gHandleTypes.find(handle);
-  if (it == gHandleTypes.end())
-    return false;
-  if (type == HTHandleType_Invalid)
-    return true;
-  return it->second == type;
-}
+  HTHandleType type);
 
 static inline bool HTiIsExecutableAddr(
   void *address
@@ -493,12 +478,8 @@ std::vector<ModHook *> HTiAsmHookFindFor(
 // [SECTION] Option loader declarations.
 // ----------------------------------------------------------------------------
 
-struct ModLoaderOptions {
-  // Mod options is related with package name.
-  std::map<std::string, ModRuntime> modOptions;
-};
-
-extern ModLoaderOptions gModLoaderOptions;
+// Mod options are stored in HTiHandleBarn::Options(), associated with package
+// name.
 
 // Load options from the specified file.
 HTStatus HTiOptionsLoadFromFile(
@@ -521,44 +502,6 @@ void HTiOptionsWriteToFile(
 
 // Handle of the menu key.
 extern HTHandle hKeyMenuToggle;
-
-// Backend related data.
-extern char gActiveGameBackendName[32];
-extern char gActiveGLBackendName[32];
-extern std::wstring gGameProcessName;
-
-// Backend registerer.
-class HTiBackendRegister {
-  using PFN_BackendXXExpectProcess = int (*)();
-  using PFN_BackendXXInit = int (*)();
-
-public:
-  HTiBackendRegister(
-    const char *name,
-    PFN_BackendXXInit fnInit,
-    PFN_BackendXXExpectProcess fnExpectProcess = nullptr
-  )
-    : name(name)
-    , fnExpectProcess(fnExpectProcess)
-    , fnInit(fnInit)
-  {
-    prev = list();
-    list() = this;
-  }
-
-  HTiBackendRegister(const HTiBackendRegister &) = delete;
-  HTiBackendRegister &operator=(const HTiBackendRegister &) = delete;
-
-  static const HTiBackendRegister *&list() {
-    static const HTiBackendRegister *p = nullptr;
-    return p;
-  }
-
-  const char *name;
-  const HTiBackendRegister *prev;
-  PFN_BackendXXExpectProcess fnExpectProcess;
-  PFN_BackendXXInit fnInit;
-};
 
 // Set the name of currently active backends.
 // Backends should call these functions after it's actived.
