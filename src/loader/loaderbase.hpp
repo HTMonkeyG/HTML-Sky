@@ -8,6 +8,32 @@
 class HTiBackendBarn;
 class HTiHandleBarn;
 
+struct LoaderPaths {
+  // - ANSI Paths
+
+  // The folder path where the DLL is located.
+  std::string folderLoader = "";
+  // The folder path where the game executable is located. In most cases the
+  // same as gPathDll.
+  std::string folderGame = "";
+  // Path to the HTML data folder.
+  std::string folderData = "";
+  // Path to the mods folder.
+  std::string folderMods = "";
+
+  // - UTF-16LE Paths
+
+  // Path to the data folder, in wide char.
+  std::wstring folderDataWide = L"";
+  // Path to the mods folder, in wide char.
+  std::wstring folderModsWide = L"";
+
+  // - UTF-8 Paths
+
+  // Path to ImGui .ini file. This string is formatted in UTF-8.
+  std::string pathGuiIni = "";
+};
+
 class HTiLoaderBase {
 public:
   HTiLoaderBase() = default;
@@ -24,6 +50,8 @@ public:
   inline std::wstring GetPathMods() const { return m_pathModsWide; }
   // Returns a reference because ImGui keeps the pointer to the .ini file.
   inline const std::string &GetPathGuiIni() const { return m_pathGuiIni; }
+
+  inline const LoaderPaths &GetPaths() const { return m_paths; }
 
   inline HMODULE GetLoaderHandle() const { return m_loaderHandle; }
   inline HANDLE GetHeap() const { return m_heap; }
@@ -51,6 +79,8 @@ private:
   HANDLE m_heap = nullptr;
   // This event is set when the gui is completely inited and begins rendering.
   HANDLE m_eventGuiInit = nullptr;
+
+  LoaderPaths m_paths = {};
 
   // - ANSI Paths
 
