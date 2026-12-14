@@ -1,30 +1,22 @@
 #include <windows.h>
 #include <stdio.h>
 #include <stdarg.h>
-#include "htinternal.hpp"
+#include "utils/types.hpp"
+#include "loader/logger.hpp"
 
-static FILE *gLogFile = NULL;
+static FILE *g_LogFile = nullptr;
 
-/**
- * Initialize the logger.
- * 
- * Must be called EXACTLY ONCE when the dll is attached.
- */
 void HTiInitLogger(
-  const wchar_t *fileName,
-  i08 allocConsole
+  cwstring fileName
 ) {
-  if (fileName) {
-    gLogFile = _wfreopen(fileName, L"w+t", stdout);
-    setvbuf(stdout, NULL, _IONBF, 2);
-  } else if (allocConsole) {
-    FreeConsole();
-    AllocConsole();
-    freopen("CONOUT$", "w+t", stdout);
-  }
+  if (!fileName)
+    return;
+
+  g_LogFile = _wfreopen(fileName, L"w+t", stdout);
+  setvbuf(stdout, nullptr, _IONBF, 2);
 }
 
-void HTiLogA(const char *format, ...) {
+void HTiLogA(cstring format, ...) {
 #ifdef HTML_ENABLE_LOGGER
   SYSTEMTIME time = {0};
   va_list arg;
@@ -43,10 +35,12 @@ void HTiLogA(const char *format, ...) {
   );
   vprintf(format, arg);
   va_end(arg);
+#else
+  (void)format;
 #endif
 }
 
-void HTiLogW(const wchar_t *format, ...) {
+void HTiLogW(cwstring format, ...) {
 #ifdef HTML_ENABLE_LOGGER
   SYSTEMTIME time = {0};
   va_list arg;
@@ -65,5 +59,7 @@ void HTiLogW(const wchar_t *format, ...) {
   );
   vwprintf(format, arg);
   va_end(arg);
+#else
+  (void)format;
 #endif
 }
